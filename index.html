@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SECP256K1 Lab — Локальный поиск ключа (Puzzle #140)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Плавный скроллбар для консоли логов */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Уведомления (Toast) вместо alert() -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Основной контейнер -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Шапка -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-lg">
+      <div>
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-mono font-bold text-lg">
+            G
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              SECP256K1 Subtraction Lab
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Локальная база <span class="font-mono text-emerald-400">k·G (.bin)</span> + многопоточное вычитание <span class="font-mono text-cyan-400">P − r·G</span> (симметрия ±Y)
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-medium text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          100% Локально (Offline)
+        </span>
+        <span id="globalStatusBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">
+          <span id="globalStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="globalStatusText">Ожидание</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Блок найденного ключа (скрыт до победы) -->
+    <section id="foundBanner" class="hidden bg-emerald-950/60 border-2 border-emerald-500 rounded-2xl p-6 shadow-2xl shadow-emerald-950/50 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xl">
+            ✓
+          </div>
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-emerald-300">ПРИВАТНЫЙ КЛЮЧ НАЙДЕН И ПРОВЕРЕН!</h2>
+            <p class="text-xs text-emerald-200/80">Полная проверка <span class="font-mono">K · G === P_target</span> прошла успешно.</p>
+          </div>
+        </div>
+        <button id="copyFoundKeyBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
+          Копировать HEX
+        </button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 font-mono text-xs sm:text-sm">
+        <div class="bg-slate-950/80 border border-emerald-500/30 rounded-xl p-3.5 break-all">
+          <div class="text-slate-400 text-[11px] uppercase tracking-wider mb-1">Private Key (HEX, 64 chars)</div>
+          <div id="foundKeyHex" class="text-emerald-300 font-semibold select-all"></div>
+        </div>
+        <div class="bg-slate-950/80 border border-emerald-500/30 rounded-xl p-3.5 break-all">
+          <div class="text-slate-400 text-[11px] uppercase tracking-wider mb-1">Математика совпадения</div>
+          <div id="foundKeyMath" class="text-cyan-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Основная сетка: Шаг 1 (База) и Шаг 2 (Цель и параметры) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- ШАГ 1: База точек G (.bin) -->
+      <section class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-5 shadow-lg">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-white flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 font-mono text-xs">ШАГ 1</span>
+              База точек G (Бинарный .bin)
+            </h2>
+            <span id="dbStatusChip" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400">
+              Не загружена
+            </span>
+          </div>
+
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Создает плотную базу точек <span class="font-mono text-slate-200">1·G .. 2^N·G</span>. В файл <span class="font-mono text-emerald-400">.bin</span> сохраняются 8 байт координаты X (64 бита) + 4 байта индекса <span class="font-mono">k</span> = 12 байт/точку. Симметрия <span class="font-mono">±Y</span> удваивает окно покрытия до <span class="font-mono">2^(N+1)</span>.
+          </p>
+
+          <!-- Выбор глубины базы -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <label for="baseBitsInput" class="text-slate-300 font-medium">Размер базы (бит, без лимита 20):</label>
+              <span id="baseSizeEstimate" class="font-mono text-emerald-400">65,536 точек (~768 КБ)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="number"
+                id="baseBitsInput"
+                min="8"
+                max="27"
+                value="16"
+                class="w-24 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-sm text-white focus:outline-none focus:border-emerald-500"
+              />
+              <div class="flex flex-wrap gap-1.5 flex-1">
+                <button type="button" data-bits="16" class="bits-quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition cursor-pointer">16b</button>
+                <button type="button" data-bits="20" class="bits-quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-emerald-300 transition cursor-pointer">20b</button>
+                <button type="button" data-bits="22" class="bits-quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-300 transition cursor-pointer">22b</button>
+                <button type="button" data-bits="24" class="bits-quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-amber-300 transition cursor-pointer">24b</button>
+              </div>
+            </div>
+            <div id="baseRamWarning" class="hidden text-[11px] font-mono text-amber-300/90 bg-amber-950/30 border border-amber-500/25 rounded-lg px-2.5 py-1.5"></div>
+          </div>
+
+          <!-- Прогресс генерации -->
+          <div id="genProgressWrap" class="hidden space-y-1.5">
+            <div class="flex justify-between text-xs font-mono">
+              <span id="genProgressLabel" class="text-cyan-400">Генерация...</span>
+              <span id="genProgressPct" class="text-slate-300">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+              <div id="genProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Кнопки управления базой -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button id="btnGenerateBase" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer shadow-md shadow-emerald-950/40">
+              Сгенерировать базу
+            </button>
+            <button id="btnCancelGen" class="hidden px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition cursor-pointer">
+              Отменить генерацию
+            </button>
+            <button id="btnLoadBin" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-sm transition cursor-pointer">
+              Загрузить .bin с ПК
+            </button>
+            <input type="file" id="binFileInput" accept=".bin" class="hidden" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btnSaveBin" disabled class="px-4 py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+              Сохранить .bin на ПК
+            </button>
+            <button id="btnExportCsv" disabled class="px-4 py-2 rounded-xl bg-slate-800/60 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+              Экспорт CSV (первые 500)
+            </button>
+          </div>
+        </div>
+
+        <!-- Инфо о загруженной базе -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 grid grid-cols-2 gap-3 text-xs font-mono">
+          <div>
+            <div class="text-slate-500 text-[11px]">ТОЧЕК В ПАМЯТИ</div>
+            <div id="dbPointsCount" class="text-slate-200 font-semibold mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-slate-500 text-[11px]">ОКНО ОХВАТА (±Y)</div>
+            <div id="dbWindowSize" class="text-emerald-400 font-semibold mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-slate-500 text-[11px]">РАЗМЕР .BIN</div>
+            <div id="dbFileSize" class="text-slate-200 font-semibold mt-0.5">0 КБ</div>
+          </div>
+          <div>
+            <div class="text-slate-500 text-[11px]">ХЭШ-ТАБЛИЦА RAM</div>
+            <div id="dbRamSize" class="text-cyan-400 font-semibold mt-0.5">0 МБ</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ШАГ 2: Целевой ключ P и диапазон -->
+      <section class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="text-base font-semibold text-white flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-400 font-mono text-xs">ШАГ 2</span>
+            Целевой Public Key (P) и Диапазон
+          </h2>
+          <!-- Пресеты -->
+          <div class="flex flex-wrap gap-1.5">
+            <button data-preset="24" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-emerald-300 transition cursor-pointer">
+              Тест 24-bit
+            </button>
+            <button data-preset="28" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-emerald-300 transition cursor-pointer">
+              Тест 28-bit
+            </button>
+            <button data-preset="32" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-cyan-300 transition cursor-pointer">
+              Тест 32-bit
+            </button>
+            <button data-preset="140" class="preset-btn px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition cursor-pointer">
+              Puzzle #140
+            </button>
+          </div>
+        </div>
+
+        <!-- Ввод PubKey -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="targetPubKey" class="text-slate-300 font-medium">Публичный ключ P (сжатый 02/03 или полный 04 HEX):</label>
+            <span id="pubKeyValidBadge" class="font-mono text-[11px] text-slate-400">Ожидание ввода</span>
+          </div>
+          <input
+            type="text"
+            id="targetPubKey"
+            placeholder="02... или 03... (66 символов HEX) либо 04... (130 символов HEX)"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+          />
+          <div id="testSecretHint" class="hidden text-[11px] font-mono text-amber-300/90 bg-amber-950/30 border border-amber-500/20 rounded-lg px-3 py-1.5"></div>
+        </div>
+
+        <!-- Диапазон Min / Max -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="rangeMin" class="text-xs text-slate-300 font-medium">Начало диапазона (HEX):</label>
+            <input
+              type="text"
+              id="rangeMin"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="rangeMax" class="text-xs text-slate-300 font-medium">Конец диапазона (HEX):</label>
+            <input
+              type="text"
+              id="rangeMax"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+        </div>
+
+        <!-- Настройки алгоритма поиска -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div class="space-y-1">
+            <label for="workerCount" class="text-xs text-slate-300 font-medium">Потоков CPU (Workers):</label>
+            <input
+              type="number"
+              id="workerCount"
+              min="1"
+              max="32"
+              value="4"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-sm text-white focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="burstSteps" class="text-xs text-slate-300 font-medium" title="Сколько быстрых вычитаний шага 2M·G делать после каждого случайного прыжка r·G">
+              Шагов после прыжка:
+            </label>
+            <select id="burstSteps" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-cyan-500">
+              <option value="1">1 (Строго случайный r·G)</option>
+              <option value="64">64 (Гибридный быстрый)</option>
+              <option value="256" selected>256 (Рекомендуется)</option>
+              <option value="1024">1024 (Макс. скорость)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="batchSize" class="text-xs text-slate-300 font-medium" title="Количество параллельных точек на 1 инверсию Монтгомери">
+              Пакет Монтгомери:
+            </label>
+            <select id="batchSize" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-cyan-500">
+              <option value="32">32 точки / инверсию</option>
+              <option value="64" selected>64 точки / инверсию</option>
+              <option value="128">128 точек / инверсию</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Кнопка Старт / Стоп -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-3">
+          <button id="btnStartSearch" disabled class="flex-1 py-3 px-6 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-cyan-950/50">
+            ЗАПУСТИТЬ ПОИСК (P − r·G)
+          </button>
+          <button id="btnStopSearch" disabled class="sm:w-40 py-3 px-5 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-semibold text-sm transition cursor-pointer">
+            Остановить
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ШАГ 3: Живая телеметрия и Консоль -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Метрики -->
+      <div class="lg:col-span-5 grid grid-cols-2 gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Проверок точек / сек</div>
+          <div id="statChecksPerSec" class="text-xl sm:text-2xl font-mono font-bold text-cyan-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-1">Операций на кривой</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Эффективная скорость</div>
+          <div id="statEffectiveSpeed" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-1">Ключей/сек (с учетом базы)</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Всего проверено окон</div>
+          <div id="statTotalChecks" class="text-xl sm:text-2xl font-mono font-bold text-white mt-1">0</div>
+          <div id="statEffectiveTotal" class="text-[11px] font-mono text-slate-400 mt-1">Охват: 0 ключей</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Время работы</div>
+          <div id="statElapsed" class="text-xl sm:text-2xl font-mono font-bold text-amber-300 mt-1">00:00:00</div>
+          <div id="statCollisions" class="text-[11px] font-mono text-slate-500 mt-1">64-bit совпадений: 0</div>
+        </div>
+      </div>
+
+      <!-- Лог консоли -->
+      <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col h-64">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Системный журнал (Локальный движок)</h3>
+          <button id="btnClearLog" class="text-[11px] text-slate-400 hover:text-white transition cursor-pointer">Очистить</button>
+        </div>
+        <div id="logConsole" class="flex-1 overflow-y-auto bg-slate-950 rounded-xl p-3 font-mono text-xs space-y-1 border border-slate-800/80"></div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <!-- =========================================================================
+       СКРИПТ: Математика secp256k1, Бинарная база .bin, Web Workers
+  ========================================================================= -->
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. МАТЕМАТИКА SECP256K1 (ОСНОВНОЙ ПОТОК — для валидации, пресетов и CSV)
+    // =========================================================================
+    const SECP_P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+    const SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+    const SECP_GX = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
+    const SECP_GY = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
+    const SECP_G = { x: SECP_GX, y: SECP_GY };
+    const SQRT_EXP = (SECP_P + 1n) >> 2n;
+
+    function mod(a, m = SECP_P) {
+      const r = a % m;
+      return r >= 0n ? r : r + m;
+    }
+
+    function modPow(base, exp, m = SECP_P) {
+      let res = 1n;
+      let b = mod(base, m);
+      let e = exp;
+      while (e > 0n) {
+        if (e & 1n) res = (res * b) % m;
+        b = (b * b) % m;
+        e >>= 1n;
+      }
+      return res;
+    }
+
+    function modInv(a, m = SECP_P) {
+      let t = 0n, newT = 1n;
+      let r = m, newR = mod(a, m);
+      while (newR !== 0n) {
+        const q = r / newR;
+        const tmpT = t - q * newT;
+        t = newT; newT = tmpT;
+        const tmpR = r - q * newR;
+        r = newR; newR = tmpR;
+      }
+      if (r > 1n) return 0n;
+      return t < 0n ? t + m : t;
+    }
+
+    function pointDouble(pt) {
+      if (!pt) return null;
+      const lam = mod((3n * pt.x * pt.x) * modInv(2n * pt.y, SECP_P), SECP_P);
+      const x3 = mod(lam * lam - 2n * pt.x, SECP_P);
+      const y3 = mod(lam * (pt.x - x3) - pt.y, SECP_P);
+      return { x: x3, y: y3 };
+    }
+
+    function pointAdd(p1, p2) {
+      if (!p1) return p2;
+      if (!p2) return p1;
+      if (p1.x === p2.x) {
+        if (p1.y === p2.y) return pointDouble(p1);
+        return null; // Точка на бесконечности
+      }
+      const lam = mod((p2.y - p1.y) * modInv(p2.x - p1.x, SECP_P), SECP_P);
+      const x3 = mod(lam * lam - p1.x - p2.x, SECP_P);
+      const y3 = mod(lam * (p1.x - x3) - p1.y, SECP_P);
+      return { x: x3, y: y3 };
+    }
+
+    function scalarMult(k, pt = SECP_G) {
+      let n = mod(k, SECP_N);
+      if (n === 0n) return null;
+      let res = null;
+      let addend = pt;
+      while (n > 0n) {
+        if (n & 1n) res = pointAdd(res, addend);
+        addend = pointDouble(addend);
+        n >>= 1n;
+      }
+      return res;
+    }
+
+    function compressPubKey(pt) {
+      const prefix = (pt.y & 1n) === 0n ? '02' : '03';
+      return prefix + pt.x.toString(16).padStart(64, '0');
+    }
+
+    /**
+     * Парсит сжатый (02/03) или несжатый (04) публичный ключ и проверяет принадлежность кривой
+     */
+    function parsePublicKey(hexStr) {
+      const clean = hexStr.trim().toLowerCase().replace(/^0x/, '');
+      if (!/^[0-9a-f]+$/.test(clean)) return { ok: false, error: 'Недопустимые HEX символы' };
+
+      if (clean.length === 66 && (clean.startsWith('02') || clean.startsWith('03'))) {
+        const x = BigInt('0x' + clean.slice(2));
+        if (x >= SECP_P) return { ok: false, error: 'X >= P' };
+        const rhs = mod(x * x * x + 7n, SECP_P);
+        let y = modPow(rhs, SQRT_EXP, SECP_P);
+        if (mod(y * y, SECP_P) !== rhs) {
+          return { ok: false, error: 'Точка НЕ лежит на кривой secp256k1' };
+        }
+        const isOdd = (y & 1n) === 1n;
+        const wantOdd = clean.startsWith('03');
+        if (isOdd !== wantOdd) y = SECP_P - y;
+        return { ok: true, point: { x, y } };
+      }
+
+      if (clean.length === 130 && clean.startsWith('04')) {
+        const x = BigInt('0x' + clean.slice(2, 66));
+        const y = BigInt('0x' + clean.slice(66, 130));
+        if (x >= SECP_P || y >= SECP_P) return { ok: false, error: 'Координаты >= P' };
+        const lhs = mod(y * y, SECP_P);
+        const rhs = mod(x * x * x + 7n, SECP_P);
+        if (lhs !== rhs) return { ok: false, error: 'Точка НЕ лежит на кривой secp256k1' };
+        return { ok: true, point: { x, y } };
+      }
+
+      return { ok: false, error: 'Ожидается 66 (02/03) или 130 (04) HEX символов' };
+    }
+
+    function randomBigIntInRange(minVal, maxVal) {
+      const span = maxVal - minVal + 1n;
+      const arr = new Uint32Array(8);
+      crypto.getRandomValues(arr);
+      let r = 0n;
+      for (let i = 0; i < 8; i++) {
+        r = (r << 32n) | BigInt(arr[i]);
+      }
+      return minVal + (r % span);
+    }
+
+    // =========================================================================
+    // 2. КОД WEB WORKER (Встроенный Blob — работает 100% локально)
+    // =========================================================================
+    const WORKER_SOURCE = `
+      'use strict';
+
+      const P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+      const N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+      const G = {
+        x: 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n,
+        y: 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n
+      };
+      const MASK64 = 0xFFFFFFFFFFFFFFFFn;
+
+      function mod(a, m = P) {
+        const r = a % m;
+        return r >= 0n ? r : r + m;
+      }
+
+      function modInv(a, m = P) {
+        let t = 0n, newT = 1n;
+        let r = m, newR = mod(a, m);
+        while (newR !== 0n) {
+          const q = r / newR;
+          const tmpT = t - q * newT;
+          t = newT; newT = tmpT;
+          const tmpR = r - q * newR;
+          r = newR; newR = tmpR;
+        }
+        if (r > 1n) return 0n;
+        return t < 0n ? t + m : t;
+      }
+
+      function pointNeg(pt) {
+        if (!pt) return null;
+        return { x: pt.x, y: P - pt.y };
+      }
+
+      function pointDouble(pt) {
+        if (!pt) return null;
+        const lam = mod((3n * pt.x * pt.x) * modInv(2n * pt.y, P), P);
+        const x3 = mod(lam * lam - 2n * pt.x, P);
+        const y3 = mod(lam * (pt.x - x3) - pt.y, P);
+        return { x: x3, y: y3 };
+      }
+
+      function pointAdd(p1, p2) {
+        if (!p1) return p2;
+        if (!p2) return p1;
+        if (p1.x === p2.x) {
+          if (p1.y === p2.y) return pointDouble(p1);
+          return null;
+        }
+        const lam = mod((p2.y - p1.y) * modInv(p2.x - p1.x, P), P);
+        const x3 = mod(lam * lam - p1.x - p2.x, P);
+        const y3 = mod(lam * (p1.x - x3) - p1.y, P);
+        return { x: x3, y: y3 };
+      }
+
+      function scalarMult(k, pt = G) {
+        let n = mod(k, N);
+        if (n === 0n) return null;
+        let res = null;
+        let addend = pt;
+        while (n > 0n) {
+          if (n & 1n) res = pointAdd(res, addend);
+          addend = pointDouble(addend);
+          n >>= 1n;
+        }
+        return res;
+      }
+
+      /**
+       * Групповое сложение (Montgomery Batch Inversion):
+       * Прибавляет одну и ту же точку Q к массиву из B точек за 1 модульную инверсию!
+       */
+      function batchAddSamePoint(pts, Q, dxArr, prodArr) {
+        const B = pts.length;
+        const qx = Q.x;
+        const qy = Q.y;
+        const fallbackMask = new Uint8Array(B);
+
+        // 1. Вычисляем dx = Q.x - pts[i].x и префиксные произведения
+        for (let i = 0; i < B; i++) {
+          const pt = pts[i];
+          if (!pt || pt.x === qx) {
+            fallbackMask[i] = 1;
+            dxArr[i] = 1n;
+          } else {
+            let dx = qx - pt.x;
+            if (dx < 0n) dx += P;
+            dxArr[i] = dx;
+          }
+          prodArr[i] = i === 0 ? dxArr[0] : (prodArr[i - 1] * dxArr[i]) % P;
+        }
+
+        // 2. Одна инверсия на весь пакет!
+        let inv = modInv(prodArr[B - 1], P);
+
+        // 3. Обратный проход и обновление координат
+        for (let i = B - 1; i >= 0; i--) {
+          const invDx = i === 0 ? inv : (inv * prodArr[i - 1]) % P;
+          inv = (inv * dxArr[i]) % P;
+
+          if (fallbackMask[i]) {
+            pts[i] = pointAdd(pts[i], Q);
+            continue;
+          }
+
+          const pt = pts[i];
+          let dy = qy - pt.y;
+          if (dy < 0n) dy += P;
+          const lam = (dy * invDx) % P;
+          const x3 = mod(lam * lam - pt.x - qx, P);
+          const y3 = mod(lam * (pt.x - x3) - pt.y, P);
+          pt.x = x3;
+          pt.y = y3;
+        }
+      }
+
+      // =======================================================================
+      // РЕЖИМ 1: ГЕНЕРАЦИЯ БАЗЫ 1G .. 2^bits * G В БИНАРНЫЙ БУФЕР
+      // =======================================================================
+      function runGenerateBase(bits) {
+        const M = 2 ** bits;
+        const B = Math.min(256, M);
+        const headerSize = 16;
+        const buffer = new ArrayBuffer(headerSize + M * 12);
+        const view = new DataView(buffer);
+
+        // Заголовок .bin: Magic "S256" (4B), Version = 1 (4B), Bits (4B), Count (4B)
+        view.setUint8(0, 0x53); // S
+        view.setUint8(1, 0x32); // 2
+        view.setUint8(2, 0x35); // 5
+        view.setUint8(3, 0x36); // 6
+        view.setUint32(4, 1, true);
+        view.setUint32(8, bits, true);
+        view.setUint32(12, M, true);
+
+        // Инициализируем первую пачку точек: 1G, 2G, ..., BG
+        const pts = new Array(B);
+        let cur = { x: G.x, y: G.y };
+        for (let i = 0; i < B; i++) {
+          pts[i] = { x: cur.x, y: cur.y };
+          if (i < B - 1) cur = pointAdd(cur, G);
+        }
+
+        const stepBG = scalarMult(BigInt(B), G);
+        const dxArr = new Array(B);
+        const prodArr = new Array(B);
+
+        const tStart = performance.now();
+        let lastReport = tStart;
+
+        for (let baseK = 1; baseK <= M; baseK += B) {
+          const count = Math.min(B, M - baseK + 1);
+          for (let i = 0; i < count; i++) {
+            const k = baseK + i;
+            const offset = headerSize + (k - 1) * 12;
+            view.setBigUint64(offset, pts[i].x & MASK64, true);
+            view.setUint32(offset + 8, k, true);
+          }
+
+          if (baseK + B <= M) {
+            batchAddSamePoint(pts, stepBG, dxArr, prodArr);
+          }
+
+          const now = performance.now();
+          if (now - lastReport >= 200 || baseK + count - 1 >= M) {
+            const done = Math.min(M, baseK + count - 1);
+            const dt = (now - tStart) / 1000;
+            const speed = dt > 0 ? done / dt : 0;
+            self.postMessage({ type: 'gen_progress', done, total: M, speed });
+            lastReport = now;
+          }
+        }
+
+        self.postMessage({ type: 'gen_done', buffer, bits }, [buffer]);
+      }
+
+      // =======================================================================
+      // РЕЖИМ 2: ПОИСК ПО ХЭШ-ТАБЛИЦЕ (P - r*G)
+      // =======================================================================
+      let tableKeys = null;
+      let tableVals = null;
+      let tableMask = 0;
+      let tableMaskBig = 0n;
+      let isRunning = false;
+
+      function lookupX64(x64) {
+        let idx = Number((x64 ^ (x64 >> 32n)) & tableMaskBig);
+        while (true) {
+          const val = tableVals[idx];
+          if (val === 0) return 0;
+          if (tableKeys[idx] === x64) return val;
+          idx = (idx + 1) & tableMask;
+        }
+      }
+
+      const rngBuf = new Uint32Array(8);
+      function randomBigInt(span) {
+        crypto.getRandomValues(rngBuf);
+        let r = 0n;
+        for (let i = 0; i < 8; i++) {
+          r = (r << 32n) | BigInt(rngBuf[i]);
+        }
+        return r % span;
+      }
+
+      function verifyAndReport(r, kVal, targetP) {
+        const kBig = BigInt(kVal);
+
+        // Проверка 1: P - r*G = +k*G  =>  K = r + k
+        const candPlus = mod(r + kBig, N);
+        if (candPlus > 0n) {
+          const ptPlus = scalarMult(candPlus, G);
+          if (ptPlus && ptPlus.x === targetP.x && ptPlus.y === targetP.y) {
+            self.postMessage({
+              type: 'found',
+              privKey: candPlus.toString(16),
+              rHex: r.toString(16),
+              kVal,
+              sign: '+'
+            });
+            return true;
+          }
+        }
+
+        // Проверка 2 (симметрия -Y): P - r*G = -k*G  =>  K = r - k
+        if (r > kBig) {
+          const candMinus = mod(r - kBig, N);
+          const ptMinus = scalarMult(candMinus, G);
+          if (ptMinus && ptMinus.x === targetP.x && ptMinus.y === targetP.y) {
+            self.postMessage({
+              type: 'found',
+              privKey: candMinus.toString(16),
+              rHex: r.toString(16),
+              kVal,
+              sign: '-'
+            });
+            return true;
+          }
+        }
+
+        return false;
+      }
+
+      function startSearchLoop(cfg) {
+        isRunning = true;
+        const targetP = { x: BigInt(cfg.targetX), y: BigInt(cfg.targetY) };
+        const rangeMin = BigInt(cfg.rangeMin);
+        const rangeMax = BigInt(cfg.rangeMax);
+        const dbCount = BigInt(cfg.dbCount);
+        const burstSteps = cfg.burstSteps;
+        const B = cfg.batchSize;
+
+        // Шаг вычитания = 2 * M (благодаря симметрии ±Y покрывает без пропусков!)
+        const stride = dbCount * 2n;
+        const negStrideG = pointNeg(scalarMult(stride, G));
+
+        // Ограничиваем старт r так, чтобы вся серия вычитаний оставалась строго в [rangeMin, rangeMax]
+        const burstSpan = stride * BigInt(Math.max(0, burstSteps - 1));
+        const effectiveMax = (rangeMax - burstSpan >= rangeMin) ? (rangeMax - burstSpan) : rangeMin;
+        const span = effectiveMax - rangeMin + 1n;
+
+        const dxArr = new Array(B);
+        const prodArr = new Array(B);
+        const walkers = new Array(B);
+        const offsets = new Array(B);
+
+        function runBurst() {
+          if (!isRunning) return;
+
+          let checks = 0;
+          let collisions = 0;
+
+          // 1. Случайный прыжок r*G в пределах [rangeMin, effectiveMax] для каждого из B ходоков
+          for (let i = 0; i < B; i++) {
+            const r = rangeMin + randomBigInt(span);
+            offsets[i] = r;
+            const rG = scalarMult(r, G);
+            const diff = pointAdd(targetP, pointNeg(rG));
+            walkers[i] = diff;
+
+            checks++;
+            if (!diff) {
+              // Точное попадание: r*G === targetP
+              if (verifyAndReport(r, 0, targetP)) {
+                isRunning = false;
+                return;
+              }
+            } else {
+              const kVal = lookupX64(diff.x & MASK64);
+              if (kVal !== 0) {
+                collisions++;
+                if (verifyAndReport(r, kVal, targetP)) {
+                  isRunning = false;
+                  return;
+                }
+              }
+            }
+          }
+
+          // 2. Серия быстрых вычитаний шага 2*M*G (через групповую инверсию Монтгомери)
+          for (let s = 1; s < burstSteps; s++) {
+            if (!isRunning) return;
+            batchAddSamePoint(walkers, negStrideG, dxArr, prodArr);
+
+            for (let i = 0; i < B; i++) {
+              const r = offsets[i] + stride;
+              offsets[i] = r;
+              const pt = walkers[i];
+              checks++;
+
+              if (!pt) {
+                if (verifyAndReport(r, 0, targetP)) {
+                  isRunning = false;
+                  return;
+                }
+              } else {
+                const kVal = lookupX64(pt.x & MASK64);
+                if (kVal !== 0) {
+                  collisions++;
+                  if (verifyAndReport(r, kVal, targetP)) {
+                    isRunning = false;
+                    return;
+                  }
+                }
+              }
+            }
+          }
+
+          self.postMessage({ type: 'stats', checks, collisions });
+
+          if (isRunning) {
+            setTimeout(runBurst, 0);
+          }
+        }
+
+        runBurst();
+      }
+
+      self.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === 'generate') {
+          runGenerateBase(msg.bits);
+        } else if (msg.type === 'init_table') {
+          tableKeys = msg.tableKeys;
+          tableVals = msg.tableVals;
+          tableMask = tableKeys.length - 1;
+          tableMaskBig = BigInt(tableMask);
+          self.postMessage({ type: 'table_ready' });
+        } else if (msg.type === 'init_table_stream') {
+          try {
+            let tableSize = 1;
+            while (tableSize < msg.count * 2) tableSize *= 2;
+            tableMask = tableSize - 1;
+            tableMaskBig = BigInt(tableMask);
+            tableKeys = new BigUint64Array(tableSize);
+            tableVals = new Uint32Array(tableSize);
+            self.postMessage({ type: 'stream_allocated' });
+          } catch (err) {
+            self.postMessage({
+              type: 'oom_error',
+              message: err && err.message ? err.message : 'Недостаточно памяти RAM для хэш-таблицы'
+            });
+          }
+        } else if (msg.type === 'table_chunk') {
+          const view = new DataView(msg.chunk);
+          const ptsInChunk = msg.chunk.byteLength / 12;
+          for (let i = 0; i < ptsInChunk; i++) {
+            const offset = i * 12;
+            const x64 = view.getBigUint64(offset, true);
+            const k = view.getUint32(offset + 8, true);
+            let idx = Number((x64 ^ (x64 >> 32n)) & tableMaskBig);
+            while (tableVals[idx] !== 0) {
+              idx = (idx + 1) & tableMask;
+            }
+            tableKeys[idx] = x64;
+            tableVals[idx] = k;
+          }
+          if (msg.isLast) {
+            self.postMessage({ type: 'table_ready' });
+          } else {
+            self.postMessage({ type: 'chunk_ack' });
+          }
+        } else if (msg.type === 'start_search') {
+          startSearchLoop(msg.config);
+        } else if (msg.type === 'stop') {
+          isRunning = false;
+        }
+      };
+    `;
+
+    const workerBlobUrl = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'application/javascript' }));
+    const CAN_USE_SAB = (typeof SharedArrayBuffer !== 'undefined' && self.crossOriginIsolated === true);
+    const STREAM_CHUNK_POINTS = 524288; // 524,288 точек * 12 байт = 6 МБ за чанк
+
+    // =========================================================================
+    // 3. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И ССЫЛКИ НА DOM
+    // =========================================================================
+    const state = {
+      rawBinBuffer: null,
+      dbBits: 0,
+      dbCount: 0,
+      tableKeys: null,
+      tableVals: null,
+      targetPoint: null,
+      searching: false,
+      generating: false,
+      genWorker: null,
+      workers: [],
+      totalChecks: 0,
+      totalCollisions: 0,
+      lastWindowChecks: 0,
+      searchStartTime: 0,
+      lastWindowTime: 0,
+      statsTimer: null,
+      foundKeyHex: ''
+    };
+
+    const el = {
+      toastContainer: document.getElementById('toastContainer'),
+      globalStatusBadge: document.getElementById('globalStatusBadge'),
+      globalStatusDot: document.getElementById('globalStatusDot'),
+      globalStatusText: document.getElementById('globalStatusText'),
+
+      foundBanner: document.getElementById('foundBanner'),
+      copyFoundKeyBtn: document.getElementById('copyFoundKeyBtn'),
+      foundKeyHex: document.getElementById('foundKeyHex'),
+      foundKeyMath: document.getElementById('foundKeyMath'),
+
+      dbStatusChip: document.getElementById('dbStatusChip'),
+      baseBitsInput: document.getElementById('baseBitsInput'),
+      baseSizeEstimate: document.getElementById('baseSizeEstimate'),
+      baseRamWarning: document.getElementById('baseRamWarning'),
+      genProgressWrap: document.getElementById('genProgressWrap'),
+      genProgressLabel: document.getElementById('genProgressLabel'),
+      genProgressPct: document.getElementById('genProgressPct'),
+      genProgressBar: document.getElementById('genProgressBar'),
+
+      btnGenerateBase: document.getElementById('btnGenerateBase'),
+      btnCancelGen: document.getElementById('btnCancelGen'),
+      btnLoadBin: document.getElementById('btnLoadBin'),
+      binFileInput: document.getElementById('binFileInput'),
+      btnSaveBin: document.getElementById('btnSaveBin'),
+      btnExportCsv: document.getElementById('btnExportCsv'),
+
+      dbPointsCount: document.getElementById('dbPointsCount'),
+      dbWindowSize: document.getElementById('dbWindowSize'),
+      dbFileSize: document.getElementById('dbFileSize'),
+      dbRamSize: document.getElementById('dbRamSize'),
+
+      targetPubKey: document.getElementById('targetPubKey'),
+      pubKeyValidBadge: document.getElementById('pubKeyValidBadge'),
+      testSecretHint: document.getElementById('testSecretHint'),
+      rangeMin: document.getElementById('rangeMin'),
+      rangeMax: document.getElementById('rangeMax'),
+      workerCount: document.getElementById('workerCount'),
+      burstSteps: document.getElementById('burstSteps'),
+      batchSize: document.getElementById('batchSize'),
+
+      btnStartSearch: document.getElementById('btnStartSearch'),
+      btnStopSearch: document.getElementById('btnStopSearch'),
+
+      statChecksPerSec: document.getElementById('statChecksPerSec'),
+      statEffectiveSpeed: document.getElementById('statEffectiveSpeed'),
+      statTotalChecks: document.getElementById('statTotalChecks'),
+      statEffectiveTotal: document.getElementById('statEffectiveTotal'),
+      statElapsed: document.getElementById('statElapsed'),
+      statCollisions: document.getElementById('statCollisions'),
+
+      logConsole: document.getElementById('logConsole'),
+      btnClearLog: document.getElementById('btnClearLog')
+    };
+
+    // =========================================================================
+    // 4. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ UI (ЛОГ, УВЕДОМЛЕНИЯ, ФОРМАТИРОВАНИЕ)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+        info: 'bg-slate-900/95 border-cyan-500/50 text-slate-100'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function addLog(message, type = 'info') {
+      const time = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+      const colorMap = {
+        info: 'text-slate-300',
+        cyan: 'text-cyan-300',
+        ok: 'text-emerald-400 font-semibold',
+        warn: 'text-amber-300',
+        err: 'text-rose-400'
+      };
+      const line = document.createElement('div');
+      line.className = colorMap[type] || 'text-slate-300';
+      line.textContent = `[${time}] ${message}`;
+      el.logConsole.appendChild(line);
+      el.logConsole.scrollTop = el.logConsole.scrollHeight;
+    }
+
+    function setGlobalStatus(text, color = 'slate') {
+      const dotColors = {
+        slate: 'bg-slate-400',
+        emerald: 'bg-emerald-400',
+        cyan: 'bg-cyan-400 animate-pulse',
+        amber: 'bg-amber-400 animate-pulse',
+        rose: 'bg-rose-500'
+      };
+      el.globalStatusText.textContent = text;
+      el.globalStatusDot.className = `w-2 h-2 rounded-full ${dotColors[color] || dotColors.slate}`;
+    }
+
+    function formatCompact(num) {
+      if (!isFinite(num) || num < 1000) return Math.round(num || 0).toString();
+      if (num < 1e6) return (num / 1e3).toFixed(1) + 'K';
+      if (num < 1e9) return (num / 1e6).toFixed(2) + 'M';
+      if (num < 1e12) return (num / 1e9).toFixed(2) + 'G';
+      return (num / 1e12).toFixed(2) + 'T';
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function updateStartButtonState() {
+      el.btnStartSearch.disabled = state.searching || state.generating || !state.dbCount || !state.targetPoint;
+    }
+
+    // =========================================================================
+    // 5. ЗАГРУЗКА БИНАРНОГО .BIN В ПЛОСКУЮ ХЭШ-ТАБЛИЦУ RAM
+    // =========================================================================
+    function loadBinBufferIntoHashTable(buffer) {
+      try {
+        const view = new DataView(buffer);
+        if (buffer.byteLength < 16) throw new Error('Файл слишком мал');
+        const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+        if (magic !== 'S256') throw new Error('Неверный формат файла (ожидается заголовок S256)');
+
+        const bits = view.getUint32(8, true);
+        const count = view.getUint32(12, true);
+        const expectedBytes = 16 + count * 12;
+        if (buffer.byteLength < expectedBytes) throw new Error('Файл поврежден или обрезан');
+
+        const t0 = performance.now();
+        // Размер таблицы = ближайшая степень двойки >= count * 2 (коэффициент заполнения <= 50%)
+        let tableSize = 1;
+        while (tableSize < count * 2) tableSize *= 2;
+
+        // Если доступен SharedArrayBuffer — строим общую таблицу один раз (0 копирования в воркеры).
+        // Иначе НЕ держим копию таблицы в основном потоке — воркеры соберут ее потоково из rawBinBuffer.
+        if (CAN_USE_SAB) {
+          const mask = tableSize - 1;
+          const maskBig = BigInt(mask);
+          const tableKeys = new BigUint64Array(new SharedArrayBuffer(tableSize * 8));
+          const tableVals = new Uint32Array(new SharedArrayBuffer(tableSize * 4));
+
+          for (let i = 0; i < count; i++) {
+            const offset = 16 + i * 12;
+            const x64 = view.getBigUint64(offset, true);
+            const k = view.getUint32(offset + 8, true);
+
+            let idx = Number((x64 ^ (x64 >> 32n)) & maskBig);
+            while (tableVals[idx] !== 0) {
+              idx = (idx + 1) & mask;
+            }
+            tableKeys[idx] = x64;
+            tableVals[idx] = k;
+          }
+          state.tableKeys = tableKeys;
+          state.tableVals = tableVals;
+        } else {
+          state.tableKeys = null;
+          state.tableVals = null;
+        }
+
+        state.rawBinBuffer = buffer;
+        state.dbBits = bits;
+        state.dbCount = count;
+
+        const dt = (performance.now() - t0).toFixed(0);
+        const fileKB = buffer.byteLength / 1024;
+        const fileStr = fileKB >= 1024 ? `${(fileKB / 1024).toFixed(2)} МБ` : `${Math.round(fileKB)} КБ`;
+        const ramMB = (tableSize * 12) / (1024 * 1024);
+
+        el.dbPointsCount.textContent = count.toLocaleString('ru-RU');
+        el.dbWindowSize.textContent = `±${count.toLocaleString('ru-RU')} (2^${bits + 1})`;
+        el.dbFileSize.textContent = fileStr;
+        el.dbRamSize.textContent = CAN_USE_SAB ? `${ramMB.toFixed(1)} МБ (Shared)` : `${ramMB.toFixed(1)} МБ/поток`;
+        el.dbStatusChip.textContent = `Готова (2^${bits})`;
+        el.dbStatusChip.className = 'text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+
+        el.btnSaveBin.disabled = false;
+        el.btnExportCsv.disabled = false;
+        updateStartButtonState();
+
+        const modeNote = CAN_USE_SAB ? `в SharedArrayBuffer за ${dt} мс` : `проверена за ${dt} мс (потоковая передача в воркеры по 6 МБ)`;
+        addLog(`База 2^${bits} (${count.toLocaleString('ru-RU')} точек) готова: ${modeNote}.`, 'ok');
+      } catch (err) {
+        addLog(`Ошибка чтения .bin: ${err.message}`, 'err');
+        showToast(`Ошибка .bin: ${err.message}`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 6. ГЕНЕРАЦИЯ, СОХРАНЕНИЕ, ЗАГРУЗКА .BIN И ЭКСПОРТ CSV
+    // =========================================================================
+    function updateBaseEstimateUI() {
+      let bits = parseInt(el.baseBitsInput.value, 10);
+      if (isNaN(bits) || bits < 8) bits = 8;
+      if (bits > 27) bits = 27;
+
+      const pts = 2 ** bits;
+      const binBytes = 16 + pts * 12;
+      const binStr = binBytes >= 1073741824
+        ? `${(binBytes / 1073741824).toFixed(2)} ГБ`
+        : binBytes >= 1048576
+          ? `${(binBytes / 1048576).toFixed(1)} МБ`
+          : `${Math.round(binBytes / 1024)} КБ`;
+
+      el.baseSizeEstimate.textContent = `${pts.toLocaleString('ru-RU')} точек (~${binStr})`;
+
+      // Оценка RAM: при SharedArrayBuffer 1 таблица на все потоки, иначе по 1 таблице на поток (без дубля в главном потоке)
+      const workers = Math.max(1, parseInt(el.workerCount.value, 10) || 4);
+      const tableMB = (pts * 2 * 12) / (1024 * 1024);
+      const totalRamMB = CAN_USE_SAB ? tableMB : (tableMB * workers + binBytes / (1024 * 1024));
+
+      if (bits >= 22) {
+        el.baseRamWarning.classList.remove('hidden');
+        const ramStr = totalRamMB >= 1024 ? `${(totalRamMB / 1024).toFixed(2)} ГБ` : `${Math.round(totalRamMB)} МБ`;
+        el.baseRamWarning.textContent = CAN_USE_SAB
+          ? `SharedArrayBuffer активен: ~${Math.round(tableMB)} МБ RAM на все потоки.`
+          : `Внимание: для 2^${bits} таблица займет ~${Math.round(tableMB)} МБ на поток (~${ramStr} RAM при ${workers} потоках). Для баз 23+ бит уменьшите число потоков CPU.`;
+      } else {
+        el.baseRamWarning.classList.add('hidden');
+      }
+    }
+
+    el.baseBitsInput.addEventListener('input', updateBaseEstimateUI);
+    el.workerCount.addEventListener('input', updateBaseEstimateUI);
+
+    document.querySelectorAll('.bits-quick-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.baseBitsInput.value = btn.dataset.bits;
+        updateBaseEstimateUI();
+      });
+    });
+
+    function resetGenUI() {
+      state.generating = false;
+      state.genWorker = null;
+      el.btnGenerateBase.classList.remove('hidden');
+      el.btnGenerateBase.disabled = false;
+      el.btnCancelGen.classList.add('hidden');
+      el.btnLoadBin.disabled = false;
+      updateStartButtonState();
+    }
+
+    el.btnCancelGen.addEventListener('click', () => {
+      if (state.genWorker) {
+        state.genWorker.terminate();
+      }
+      resetGenUI();
+      el.genProgressLabel.textContent = 'Отменено пользователем';
+      setGlobalStatus('Отменено', 'slate');
+      addLog('Генерация базы отменена пользователем.', 'warn');
+    });
+
+    el.btnGenerateBase.addEventListener('click', () => {
+      if (state.generating || state.searching) return;
+      const bits = parseInt(el.baseBitsInput.value, 10);
+      if (isNaN(bits) || bits < 8 || bits > 27) {
+        showToast('Укажите размер базы от 8 до 27 бит', 'error');
+        return;
+      }
+
+      state.generating = true;
+      el.btnGenerateBase.classList.add('hidden');
+      el.btnCancelGen.classList.remove('hidden');
+      el.btnLoadBin.disabled = true;
+      el.genProgressWrap.classList.remove('hidden');
+      el.genProgressBar.style.width = '0%';
+      el.genProgressPct.textContent = '0%';
+      el.genProgressLabel.textContent = `Генерация 2^${bits} точек...`;
+      setGlobalStatus(`Генерация базы 2^${bits}`, 'amber');
+      updateStartButtonState();
+
+      addLog(`Запуск генерации плотной базы 1G .. 2^${bits}·G (Batch Inversion 256)...`, 'cyan');
+
+      const genWorker = new Worker(workerBlobUrl);
+      state.genWorker = genWorker;
+      genWorker.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === 'gen_progress') {
+          const pct = Math.min(100, Math.round((msg.done / msg.total) * 100));
+          el.genProgressBar.style.width = pct + '%';
+          el.genProgressPct.textContent = `${pct}%`;
+          el.genProgressLabel.textContent = `${msg.done.toLocaleString('ru-RU')} / ${msg.total.toLocaleString('ru-RU')} (${formatCompact(msg.speed)}/с)`;
+        } else if (msg.type === 'gen_done') {
+          genWorker.terminate();
+          resetGenUI();
+          el.genProgressBar.style.width = '100%';
+          el.genProgressPct.textContent = '100%';
+          el.genProgressLabel.textContent = 'Готово!';
+          setGlobalStatus('База готова', 'emerald');
+          loadBinBufferIntoHashTable(msg.buffer);
+          showToast(`База 2^${msg.bits} успешно сгенерирована!`, 'success');
+        }
+      };
+      genWorker.onerror = (err) => {
+        genWorker.terminate();
+        resetGenUI();
+        setGlobalStatus('Ошибка', 'rose');
+        addLog(`Ошибка воркера генерации (возможно не хватило RAM): ${err.message}`, 'err');
+        showToast('Ошибка генерации (проверьте доступную RAM)', 'error');
+      };
+
+      genWorker.postMessage({ type: 'generate', bits });
+    });
+
+    el.btnSaveBin.addEventListener('click', () => {
+      if (!state.rawBinBuffer) return;
+      const blob = new Blob([state.rawBinBuffer], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `secp256k1_base_2pow${state.dbBits}.bin`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      addLog(`Файл secp256k1_base_2pow${state.dbBits}.bin сохранен на ПК.`, 'ok');
+      showToast('Файл .bin сохранен!', 'success');
+    });
+
+    el.btnLoadBin.addEventListener('click', () => el.binFileInput.click());
+
+    el.binFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        loadBinBufferIntoHashTable(ev.target.result);
+        showToast(`Загружен файл ${file.name}`, 'success');
+      };
+      reader.readAsArrayBuffer(file);
+      el.binFileInput.value = '';
+    });
+
+    el.btnExportCsv.addEventListener('click', () => {
+      if (!state.dbCount) return;
+      const limit = Math.min(500, state.dbCount);
+      const lines = ['k_dec,k_hex,pubkey_compressed,x_hex,y_hex'];
+      let cur = { x: SECP_GX, y: SECP_GY };
+      for (let k = 1; k <= limit; k++) {
+        lines.push(`${k},${k.toString(16)},${compressPubKey(cur)},${cur.x.toString(16).padStart(64, '0')},${cur.y.toString(16).padStart(64, '0')}`);
+        if (k < limit) cur = pointAdd(cur, SECP_G);
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `secp256k1_sample_${limit}pts.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      addLog(`Экспортирован CSV-пример (${limit} первых точек).`, 'info');
+    });
+
+    // =========================================================================
+    // 7. ВАЛИДАЦИЯ TARGET P И ПРЕСЕТЫ (ТЕСТ 24/28/32 BIT + PUZZLE #140)
+    // =========================================================================
+    function validateTargetInput() {
+      const val = el.targetPubKey.value.trim();
+      if (!val) {
+        state.targetPoint = null;
+        el.pubKeyValidBadge.textContent = 'Введите ключ P';
+        el.pubKeyValidBadge.className = 'font-mono text-[11px] text-slate-400';
+        updateStartButtonState();
+        return;
+      }
+      const res = parsePublicKey(val);
+      if (res.ok) {
+        state.targetPoint = res.point;
+        el.pubKeyValidBadge.textContent = '✓ Валидная точка secp256k1';
+        el.pubKeyValidBadge.className = 'font-mono text-[11px] text-emerald-400';
+      } else {
+        state.targetPoint = null;
+        el.pubKeyValidBadge.textContent = `✕ ${res.error}`;
+        el.pubKeyValidBadge.className = 'font-mono text-[11px] text-rose-400';
+      }
+      updateStartButtonState();
+    }
+
+    el.targetPubKey.addEventListener('input', () => {
+      el.testSecretHint.classList.add('hidden');
+      validateTargetInput();
+    });
+
+    function applyPreset(bitsStr) {
+      el.foundBanner.classList.add('hidden');
+      if (bitsStr === '140') {
+        // Диапазон Bitcoin Puzzle #140: [2^139, 2^140 - 1]
+        const minHex = (1n << 139n).toString(16);
+        const maxHex = ((1n << 140n) - 1n).toString(16);
+        el.rangeMin.value = minHex;
+        el.rangeMax.value = maxHex;
+        el.testSecretHint.classList.remove('hidden');
+        el.testSecretHint.textContent = 'Режим Puzzle #140: вставьте сжатый публичный ключ P (02/03...) от адреса 1QKBaU6WAeycb3DbKbLBkX7vJiaS8r42Xo в поле выше.';
+        el.targetPubKey.value = '';
+        validateTargetInput();
+        addLog(`Установлен диапазон Puzzle #140: 0x${minHex} .. 0x${maxHex}`, 'warn');
+        showToast('Диапазон Puzzle #140 установлен. Вставьте публичный ключ P.', 'info');
+      } else {
+        const bits = Number(bitsStr);
+        const rMin = 1n << BigInt(bits - 1);
+        const rMax = (1n << BigInt(bits)) - 1n;
+        const secretK = randomBigIntInRange(rMin, rMax);
+        const pubPt = scalarMult(secretK, SECP_G);
+        const pubHex = compressPubKey(pubPt);
+
+        el.rangeMin.value = rMin.toString(16);
+        el.rangeMax.value = rMax.toString(16);
+        el.targetPubKey.value = pubHex;
+        el.testSecretHint.classList.remove('hidden');
+        el.testSecretHint.textContent = `Тестовый ключ сгенерирован локально. Скрытый K = 0x${secretK.toString(16)} (для самопроверки алгоритма).`;
+        validateTargetInput();
+        addLog(`Сгенерирован тестовый ${bits}-битный пазл. PubKey: ${pubHex.slice(0, 18)}...`, 'cyan');
+        showToast(`Тест ${bits}-bit готов! Можно запускать поиск.`, 'success');
+      }
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+    });
+
+    // =========================================================================
+    // 8. УПРАВЛЕНИЕ МНОГОПОТОЧНЫМ ПОИСКОМ
+    // =========================================================================
+    function stopAllWorkers(statusText = 'Остановлено', statusColor = 'slate') {
+      state.searching = false;
+      for (const w of state.workers) {
+        w.postMessage({ type: 'stop' });
+        w.terminate();
+      }
+      state.workers = [];
+      if (state.statsTimer) {
+        clearInterval(state.statsTimer);
+        state.statsTimer = null;
+      }
+      el.btnStopSearch.disabled = true;
+      el.btnGenerateBase.disabled = false;
+      el.btnLoadBin.disabled = false;
+      updateStartButtonState();
+      setGlobalStatus(statusText, statusColor);
+    }
+
+    el.btnStartSearch.addEventListener('click', () => {
+      if (state.searching || !state.dbCount || !state.targetPoint) return;
+
+      let rMin, rMax;
+      try {
+        rMin = BigInt('0x' + el.rangeMin.value.trim().replace(/^0x/i, ''));
+        rMax = BigInt('0x' + el.rangeMax.value.trim().replace(/^0x/i, ''));
+        if (rMin < 1n || rMax <= rMin) throw new Error('Некорректный диапазон Min/Max');
+      } catch (err) {
+        showToast('Ошибка в HEX-диапазоне Min/Max', 'error');
+        return;
+      }
+
+      const numWorkers = Math.max(1, Math.min(32, Number(el.workerCount.value) || 4));
+      const burstSteps = Number(el.burstSteps.value) || 256;
+      const batchSize = Number(el.batchSize.value) || 64;
+
+      state.searching = true;
+      state.totalChecks = 0;
+      state.totalCollisions = 0;
+      state.lastWindowChecks = 0;
+      state.searchStartTime = performance.now();
+      state.lastWindowTime = state.searchStartTime;
+
+      el.foundBanner.classList.add('hidden');
+      el.btnStartSearch.disabled = true;
+      el.btnStopSearch.disabled = false;
+      el.btnGenerateBase.disabled = true;
+      el.btnLoadBin.disabled = true;
+      setGlobalStatus(`Поиск (${numWorkers} пот.)`, 'cyan');
+
+      addLog(`Запуск поиска: ${numWorkers} потоков | Пакет: ${batchSize} | Серия вычитаний: ${burstSteps} | Шаг: 2·${state.dbCount}`, 'cyan');
+
+      const searchConfig = {
+        targetX: state.targetPoint.x.toString(),
+        targetY: state.targetPoint.y.toString(),
+        rangeMin: rMin.toString(),
+        rangeMax: rMax.toString(),
+        dbCount: state.dbCount,
+        burstSteps,
+        batchSize
+      };
+
+      for (let i = 0; i < numWorkers; i++) {
+        const w = new Worker(workerBlobUrl);
+        let nextPointOffset = 0;
+
+        const sendNextChunk = () => {
+          if (!state.searching || !state.rawBinBuffer) return;
+          const remaining = state.dbCount - nextPointOffset;
+          if (remaining <= 0) return;
+
+          const countToSend = Math.min(STREAM_CHUNK_POINTS, remaining);
+          const byteStart = 16 + nextPointOffset * 12;
+          const byteEnd = byteStart + countToSend * 12;
+          nextPointOffset += countToSend;
+          const isLast = nextPointOffset >= state.dbCount;
+
+          try {
+            const chunk = state.rawBinBuffer.slice(byteStart, byteEnd);
+            w.postMessage({ type: 'table_chunk', chunk, isLast }, [chunk]);
+          } catch (err) {
+            addLog(`Ошибка передачи чанка в поток #${i + 1}: ${err.message}`, 'err');
+            showToast('Нехватка памяти при передаче базы. Уменьшите число потоков CPU.', 'error');
+            stopAllWorkers('Ошибка RAM', 'rose');
+          }
+        };
+
+        w.onmessage = (e) => {
+          const msg = e.data;
+          if (msg.type === 'stream_allocated' || msg.type === 'chunk_ack') {
+            sendNextChunk();
+          } else if (msg.type === 'oom_error') {
+            addLog(`Поток #${i + 1}: нехватка RAM (${msg.message}). Уменьшите число потоков или размер базы.`, 'err');
+            showToast('Недостаточно RAM для такого числа потоков. Уменьшите потоки CPU до 1–2.', 'error');
+            stopAllWorkers('Ошибка RAM', 'rose');
+          } else if (msg.type === 'table_ready') {
+            w.postMessage({ type: 'start_search', config: searchConfig });
+          } else if (msg.type === 'stats') {
+            state.totalChecks += msg.checks;
+            state.totalCollisions += msg.collisions;
+          } else if (msg.type === 'found') {
+            const elapsed = performance.now() - state.searchStartTime;
+            stopAllWorkers('КЛЮЧ НАЙДЕН!', 'emerald');
+
+            const paddedHex = msg.privKey.padStart(64, '0');
+            state.foundKeyHex = paddedHex;
+            el.foundKeyHex.textContent = paddedHex;
+            el.foundKeyMath.textContent = `r = 0x${msg.rHex}  ${msg.sign}  k = ${msg.kVal} (в базе)  →  Найдено за ${formatDuration(elapsed)}`;
+            el.foundBanner.classList.remove('hidden');
+
+            addLog(`ПОБЕДА! Найден приватный ключ: 0x${msg.privKey}`, 'ok');
+            showToast('ПРИВАТНЫЙ КЛЮЧ НАЙДЕН И ПРОВЕРЕН!', 'success');
+          }
+        };
+        w.onerror = (err) => {
+          addLog(`Ошибка потока #${i + 1}: ${err.message}`, 'err');
+        };
+
+        // Передаем таблицу: либо нулевое копирование через SharedArrayBuffer, либо потоково чанками по 6 МБ
+        if (CAN_USE_SAB && state.tableKeys && state.tableVals) {
+          w.postMessage({
+            type: 'init_table',
+            tableKeys: state.tableKeys,
+            tableVals: state.tableVals
+          });
+        } else {
+          w.postMessage({
+            type: 'init_table_stream',
+            count: state.dbCount
+          });
+        }
+
+        state.workers.push(w);
+      }
+
+      // Обновление телеметрии каждые 400 мс
+      state.statsTimer = setInterval(() => {
+        if (!state.searching) return;
+        const now = performance.now();
+        const dtSec = (now - state.lastWindowTime) / 1000;
+        const deltaChecks = state.totalChecks - state.lastWindowChecks;
+        const cps = dtSec > 0 ? deltaChecks / dtSec : 0;
+        const effectiveWindow = state.dbCount * 2;
+        const effSpeed = cps * effectiveWindow;
+        const effTotal = state.totalChecks * effectiveWindow;
+
+        el.statChecksPerSec.textContent = formatCompact(cps);
+        el.statEffectiveSpeed.textContent = formatCompact(effSpeed) + '/с';
+        el.statTotalChecks.textContent = formatCompact(state.totalChecks);
+        el.statEffectiveTotal.textContent = `Охват: ~${formatCompact(effTotal)} ключей`;
+        el.statElapsed.textContent = formatDuration(now - state.searchStartTime);
+        el.statCollisions.textContent = `64-bit совпадений: ${state.totalCollisions}`;
+
+        state.lastWindowChecks = state.totalChecks;
+        state.lastWindowTime = now;
+      }, 400);
+    });
+
+    el.btnStopSearch.addEventListener('click', () => {
+      stopAllWorkers('Остановлено', 'slate');
+      addLog('Поиск остановлен пользователем.', 'warn');
+    });
+
+    el.copyFoundKeyBtn.addEventListener('click', () => {
+      if (!state.foundKeyHex) return;
+      const ta = document.createElement('textarea');
+      ta.value = state.foundKeyHex;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Приватный ключ скопирован в буфер!', 'success');
+    });
+
+    el.btnClearLog.addEventListener('click', () => {
+      el.logConsole.innerHTML = '';
+    });
+
+    // =========================================================================
+    // 9. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+    // =========================================================================
+    updateBaseEstimateUI();
+    addLog('Локальный движок SECP256K1 готов. Сгенерируйте базу (Шаг 1) или загрузите .bin файл.', 'info');
+    applyPreset('28'); // Сразу ставим 28-битный тест, чтобы можно было проверить работу за пару секунд
+  </script>
+</body>
+</html>
