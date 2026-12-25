@@ -1,0 +1,1850 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цифровая артиллерия · пазл #140</title>
+<style>:root{
+  --bg:#06090c; --panel:#0b1016; --line:#1b2735; --txt:#c9d7e6; --dim:#5f7286;
+  --amber:#ffb020; --green:#35e07f; --red:#ff4b4b; --cyan:#37c8f0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--txt);
+  font-family:ui-monospace,"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-size:13px; line-height:1.45; min-height:100vh;
+  background-image:radial-gradient(1200px 520px at 50% -12%, rgba(55,200,240,.08), transparent 70%);
+}
+
+.topbar{
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:12px 18px; border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#0a1119,#070b10); position:sticky; top:0; z-index:5;
+}
+.brand{display:flex; align-items:center; gap:12px}
+.logo{
+  width:34px; height:34px; border:1px solid #2b3d52; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; color:var(--amber); font-size:18px;
+  box-shadow:0 0 18px rgba(255,176,32,.18) inset;
+}
+h1{font-size:14px; margin:0; letter-spacing:.18em; color:#e8f1fa}
+.sub{font-size:10px; color:var(--dim); letter-spacing:.08em; margin-top:2px}
+
+.status{
+  padding:5px 12px; border:1px solid var(--line); border-radius:999px;
+  font-size:10px; letter-spacing:.14em; color:var(--dim); white-space:nowrap;
+}
+.status.ok{color:var(--green); border-color:#1d5b3a; background:#07170e}
+.status.warn{color:var(--amber); border-color:#6a4a12; background:#150f05}
+.status.hot{color:#ff9a3c; border-color:#7a4a10; background:#1a1005; animation:pulse 1s infinite}
+.status.hit{color:#fff; border-color:var(--green); background:#1f5b2e}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+.layout{
+  display:grid; grid-template-columns:340px minmax(0,1fr) 300px; gap:12px; padding:12px;
+}
+@media (max-width:1250px){ .layout{grid-template-columns:1fr} }
+
+.panel{
+  background:var(--panel); border:1px solid var(--line); border-radius:6px;
+  padding:12px 14px; position:relative; overflow:hidden;
+}
+.panel::before{content:""; position:absolute; left:0; top:0; width:18px; height:2px; background:var(--amber)}
+.panel-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+h2{font-size:11px; letter-spacing:.2em; color:var(--dim); margin:0; font-weight:600}
+
+label{display:block; font-size:10px; letter-spacing:.1em; color:var(--dim); margin:12px 0 4px; text-transform:uppercase}
+textarea,input[type=text],input:not([type]),select{
+  width:100%; background:#070c11; border:1px solid var(--line); color:var(--txt);
+  padding:6px 8px; border-radius:3px; font-family:inherit; font-size:11px; outline:none;
+}
+textarea{resize:vertical; word-break:break-all; line-height:1.4}
+textarea:focus,input:focus,select:focus{border-color:var(--cyan)}
+input[type=range]{width:100%; accent-color:var(--amber); margin:4px 0}
+.row2{display:grid; grid-template-columns:1fr; gap:4px}
+
+button{
+  font-family:inherit; font-size:11px; letter-spacing:.08em; background:#111a24; color:var(--txt);
+  border:1px solid #24344a; border-radius:4px; padding:8px 10px; cursor:pointer; transition:.15s;
+}
+button:hover:not(:disabled){border-color:var(--cyan); color:#fff; background:#152030}
+button:disabled{opacity:.35; cursor:not-allowed}
+button.primary{border-color:#2a6b45; color:#9ff0c0}
+button.danger{border-color:#7a2a2a; color:#ff9a9a; font-weight:700}
+button.wide{width:100%; margin-top:6px}
+.btns{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px}
+.btns button:nth-child(1){grid-column:1/3}
+.btns button:nth-child(2){grid-column:1/2}
+.btns button:nth-child(3){grid-column:2/3}
+.btns button:nth-child(4){grid-column:1/3}
+.btns button:nth-child(5){grid-column:1/3}
+
+.hint{font-size:10px; color:var(--dim); margin-top:4px; word-break:break-all}
+.hint .ok,.ok{color:var(--green)}
+.hint .bad,.bad{color:var(--red)}
+
+.progress{height:6px; background:#0f1821; border:1px solid var(--line); border-radius:3px; margin-top:14px; overflow:hidden}
+#progressFill{height:100%; width:0%; background:linear-gradient(90deg,#2a8f5a,#35e07f); transition:width .2s}
+
+.viz{padding:8px}
+canvas{display:block; border-radius:4px}
+
+dl{margin:0}
+dt{font-size:10px; color:var(--dim); letter-spacing:.12em; margin-top:9px}
+dd{margin:0; font-size:12px; word-break:break-all}
+.wrap{font-size:10px; color:#9fb3c8}
+.note{
+  margin-top:14px; font-size:10px; line-height:1.55; color:var(--dim);
+  border-left:2px solid #2a3a4a; padding-left:9px;
+}
+
+.answer{margin:0 12px 12px}
+.answer-body{
+  border:1px dashed var(--line); border-radius:4px; padding:12px; min-height:86px;
+  font-size:12px; color:var(--dim); background:#070c11;
+}
+.answer-body.hit{border-color:var(--green); border-style:solid; background:rgba(53,224,127,.05); color:var(--txt)}
+.answer-body.miss{border-color:#2a3a4a; color:var(--txt)}
+.ans-line{display:flex; gap:10px; margin:3px 0; align-items:baseline}
+.ans-line .k{color:var(--dim); font-size:10px; letter-spacing:.1em; min-width:170px; flex:0 0 auto; text-transform:uppercase}
+.ans-line .v{color:var(--txt); word-break:break-all}
+.ans-line .v.small{font-size:10px; color:#9fb3c8}
+.ans-line.big .v{font-size:16px; color:var(--green); font-weight:700}
+.tag{font-size:10px; letter-spacing:.12em; color:var(--dim); border:1px solid var(--line); padding:2px 9px; border-radius:999px}
+
+.logpanel{margin:0 12px 14px}
+#log{
+  height:150px; overflow:auto; background:#070c11; border:1px solid var(--line);
+  border-radius:4px; padding:8px 10px; margin:0; font-size:11px; color:#8fa3b8;
+  white-space:pre-wrap; word-break:break-all;
+}
+
+.range-row{display:flex; align-items:center; gap:6px; margin-bottom:4px}
+.range-row span{font-size:10px; color:var(--dim); flex:0 0 auto}
+.range-row input{font-size:10px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◎</div>
+    <div>
+      <h1>ЦИФРОВАЯ АРТИЛЛЕРИЯ</h1>
+      <div class="sub" id="subTag">пазл #140 · secp256k1 · BSGS · k = n·M + b</div>
+    </div>
+  </div>
+  <div class="status" id="status">ОЖИДАНИЕ</div>
+</header>
+
+<main class="layout">
+
+  <section class="panel battery">
+    <div class="panel-head"><h2>БАТАРЕЯ</h2></div>
+
+    <label for="pubkey">Публичный ключ P (compressed, hex)</label>
+    <textarea id="pubkey" rows="2" spellcheck="false">031f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640</textarea>
+    <button id="btnVerify" class="wide">ПРОВЕРИТЬ P</button>
+    <div class="hint" id="verifyOut"></div>
+
+    <label for="mode">Режим стрельбы</label>
+    <select id="mode">
+      <option value="sector">СЕКТОР (BSGS): n идёт подряд</option>
+      <option value="random">СЛУЧАЙНАЯ ДАЛЬНОСТЬ: n случайное</option>
+    </select>
+
+    <div id="boxSector">
+      <label>Диапазон ключа (hex, от / до)</label>
+      <div class="range-row"><span>от</span><input id="rangeLo" spellcheck="false" value="80000000000000000000000000000000000"></div>
+      <div class="range-row"><span>до</span><input id="rangeHi" spellcheck="false" value="fffffffffffffffffffffffffffffffffff"></div>
+      <div class="hint">пазл #140: 2^139 … 2^140−1</div>
+    </div>
+
+    <div id="boxRandom" hidden>
+      <label>Случайная дальность n (hex, от / до)</label>
+      <div class="range-row"><span>от</span><input id="nLo" spellcheck="false" value="80000000000000000000000000000000000"></div>
+      <div class="range-row"><span>до</span><input id="nHi" spellcheck="false" value="1fffffffffffffffffffffffffffffffffffff"></div>
+      <div class="hint">выстрел: R = P − n·G<br>попадание в базу b·G → k = n + b</div>
+    </div>
+
+    <label>База точек: b·G, b = 0 … M−1, M = 2^<span id="wVal">20</span></label>
+    <input type="range" id="wRange" min="12" max="30" value="20" step="1">
+    <div class="hint" id="wHint"></div>
+
+    <label for="threads">Потоков (орудий в батарее)</label>
+    <select id="threads">
+      <option>1</option><option>2</option><option selected>4</option><option>8</option>
+    </select>
+
+    <div class="btns">
+      <button id="btnBuild" class="primary">РАЗВЕРНУТЬ БАТАРЕЮ</button>
+      <button id="btnFire" class="danger">ОГОНЬ</button>
+      <button id="btnStop">СТОП</button>
+      <button id="btnSingle">ОДИНОЧНЫЙ ВЫСТРЕЛ</button>
+      <button id="btnDemo">УЧЕБНЫЙ ПОЛИГОН</button>
+    </div>
+
+    <div class="progress"><div id="progressFill"></div></div>
+    <div class="hint"><span id="progressText">0%</span> заряда</div>
+  </section>
+
+  <section class="panel viz">
+    <canvas id="cv"></canvas>
+  </section>
+
+  <section class="panel telemetry">
+    <div class="panel-head"><h2>ТЕЛЕМЕТРИЯ</h2></div>
+    <dl>
+      <dt>ВЫСТРЕЛОВ</dt><dd id="tShots">0</dd>
+      <dt>СКОРОСТЬ</dt><dd id="tSpeed">—</dd>
+      <dt>ДАЛЬНОСТЬ n</dt><dd id="tA" class="wrap">—</dd>
+      <dt>ПРИЦЕЛ R.x</dt><dd id="tRx" class="wrap">—</dd>
+      <dt>ШАНС ЗА ВЫСТРЕЛ</dt><dd id="tChance">—</dd>
+      <dt>ПРОЙДЕНО</dt><dd id="tDone">0 %</dd>
+      <dt>ОЖИДАНИЕ</dt><dd id="tEta">—</dd>
+      <dt>ЗАРЯД</dt><dd id="tCharge">не собран</dd>
+    </dl>
+    <div class="note">
+      Честно: при M = 2^20 в секторе остаётся 2^119 выстрелов; при базе 2^30 и случайном n ∈ [2^139, 2^149) шанс одного выстрела 2M/span ≈ 2^31/2^149 = 1/2^118.
+      Даже миллион выстрелов в секунду — это ~10^23 лет. База 2^30 требует ~24 ГБ памяти (браузер не потянет: максимум 2^26).
+      Страница демонстрирует механику; реальный штурм #140 ведут GPU-кенгуру — и там всё равно ~2^70 шагов.
+    </div>
+  </section>
+
+</main>
+
+<section class="panel answer">
+  <div class="panel-head"><h2>ПОЛЕ ОТВЕТА</h2><span class="tag" id="answerTag">—</span></div>
+  <div class="answer-body" id="answerBody">Выстрелов ещё не было. Нажмите «ОДИНОЧНЫЙ ВЫСТРЕЛ» или «ОГОНЬ».</div>
+</section>
+
+<section class="panel logpanel">
+  <div class="panel-head"><h2>ЖУРНАЛ</h2></div>
+  <pre id="log"></pre>
+</section>
+
+<script id="lib">var nobleSecp256k1=(()=>{var tt=Object.defineProperty;var en=Object.getOwnPropertyDescriptor;var rn=Object.getOwnPropertyNames;var sn=Object.prototype.hasOwnProperty;var on=(t,n)=>{for(var e in n)tt(t,e,{get:n[e],enumerable:!0})},cn=(t,n,e,r)=>{if(n&&typeof n=="object"||typeof n=="function")for(let s of rn(n))!sn.call(t,s)&&s!==e&&tt(t,s,{get:()=>n[s],enumerable:!(r=en(n,s))||r.enumerable});return t};var fn=t=>cn(tt({},"__esModule",{value:!0}),t);var Zn={};on(Zn,{Point:()=>A,Signature:()=>N,__TEST:()=>Kn,etc:()=>vn,getPublicKey:()=>_t,getSharedSecret:()=>Bn,hash:()=>ln,hashes:()=>Yt,keygen:()=>Sn,recoverPublicKey:()=>xn,recoverPublicKeyAsync:()=>An,schnorr:()=>Nn,sign:()=>pn,signAsync:()=>mn,utils:()=>Tn,verify:()=>bn,verifyAsync:()=>En});var _=Object.freeze,V=0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn,B=0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n,vt=0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n,Tt=0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n,an=_({p:V,n:B,h:1n,a:0n,b:7n,Gx:vt,Gy:Tt}),d=32,mt=t=>t instanceof Uint8Array||ArrayBuffer.isView(t)&&t.constructor.name==="Uint8Array"&&t.BYTES_PER_ELEMENT===1,h=(t,n,e="")=>{if(mt(t)&&(n===void 0||t.length===n))return t;let r=mt(t),s=n!==void 0?` of length ${n}`:"",o=r?`length=${t.length}`:`type=${typeof t}`,c=(e?`"${e}" `:"")+"expected Uint8Array"+s+", got "+o;throw r?new RangeError(c):new TypeError(c)},F=(t,n)=>{if(typeof t!="boolean")throw new TypeError(`"${n}" expected boolean, got type=${typeof t}`);return t},K=t=>Uint8Array.from(t),H=(t,n,e)=>K(h(t,e,n)),Rt=(t,n)=>t.toString(16).padStart(n,"0"),un=Array.from({length:256},(t,n)=>Rt(n,2)),it=t=>{let n=[],e="";for(let r of h(t))n.push(un[r]),n.length===4096&&(e+=n.join(""),n.length=0);return e+n.join("")},ft=t=>{let n="hex invalid";if(typeof t!="string")throw new TypeError(n);if(t.length%2||!/^[\da-f]*$/i.test(t))throw new RangeError(n);let e=new Uint8Array(t.length/2);for(let r=0,s=0;r<e.length;r++,s+=2){let o=t.charCodeAt(s),c=t.charCodeAt(s+1);e[r]=((o&15)+(o>>6)*9)*16+(c&15)+(c>>6)*9}return e},bt=()=>{let t=globalThis?.crypto?.subtle;if(t)return t;throw new Error("crypto.subtle must be defined, consider polyfill")},x=(...t)=>{let n=0;for(let s of t)n+=h(s).length;let e=new Uint8Array(n),r=0;for(let s of t)e.set(s,r),r+=s.length;return e},G=(t=d)=>{if(typeof t!="number")throw new TypeError('"len" expected number, got '+typeof t);if(!Number.isSafeInteger(t)||t<0)throw new RangeError('"len" expected non-negative safe integer, got '+t);let n=globalThis?.crypto;if(typeof n?.getRandomValues!="function")throw new Error("crypto.getRandomValues must be defined, consider polyfill");return n.getRandomValues(new Uint8Array(t))},at=BigInt,z=(t,n,e,r="bad number: out of range")=>{if(typeof t!="bigint")throw new TypeError("bad number: expected bigint, got "+typeof t);if(n<=t&&t<e)return t;throw new RangeError(r)},i=(t,n=V)=>(t%=n)>=0n?t:n+t,S=t=>i(t,B),$=(t,n)=>{if(t===0n)throw new Error("invert: expected non-zero number");if(n<=1n)throw new Error("invert: expected modulus > 1, got "+n);let e=i(t,n),r=n,s=0n,o=1n;for(;e!==0n;){let a=r/e,u=r-e*a,f=s-o*a;r=e,e=u,s=o,o=f}if(r!==1n)throw new Error("invert: does not exist");return i(s,n)},Ut=t=>{let n=Yt[t];if(typeof n!="function")throw new Error("hashes."+t+" not set");return n},M=(t,n,e)=>h(Ut(t)(n,e),d,"digest"),L=async(t,n,e)=>h(await Ut(t)(n,e),d,"digest"),ln=t=>M("sha256",h(t,void 0,"message")),nt=t=>{if(t instanceof A)return t;throw new TypeError("Point expected")},et="bad point: not on curve",Vt=t=>i(i(t*t)*t+7n),Et=t=>z(t,0n,V),Z=t=>z(t,1n,V),q=t=>z(t,1n,B),W=t=>!(t&1n),Ot=t=>Uint8Array.of(W(t)?2:3),ut=t=>{let n=Vt(Z(t)),e=1n;for(let r=n,s=(V+1n)/4n;s>0n;s>>=1n)s&1n&&(e=e*r%V),r=r*r%V;if(i(e*e)!==n)throw new Error("sqrt invalid");return new A(t,W(e)?e:i(-e),1n)},A=class t{static BASE;static ZERO;X;Y;Z;constructor(n,e,r){this.X=Et(n),this.Y=Z(e),this.Z=Et(r),_(this)}static CURVE(){return an}static fromAffine(n){let{x:e,y:r}=n;return e===0n&&r===0n?P:new t(e,r,1n)}static fromBytes(n){h(n);let e=n.length,r=n[0],s=Y(n,1,33);try{if(e===33&&(r===2||r===3)){let o=ut(s);return r===3?o.negate():o}if(e===65&&r===4)return new t(s,Y(n,33,65),1n).assertValidity()}catch{throw new Error(et)}throw new Error(et)}static fromHex(n){return t.fromBytes(ft(n))}get x(){return this.toAffine().x}get y(){return this.toAffine().y}equals(n){let{X:e,Y:r,Z:s}=this,{X:o,Y:c,Z:a}=nt(n);return i(e*a)===i(o*s)&&i(r*a)===i(c*s)}is0(){return this.Z===0n}negate(){return new t(this.X,i(-this.Y),this.Z)}double(){return this.add(this)}add(n){let{X:e,Y:r,Z:s}=this,{X:o,Y:c,Z:a}=nt(n),u=0n,f=7n,l=0n,w=0n,y=0n,U=i(f*3n),p=i(e*o),m=i(r*c),b=i(s*a),T=i(e+r),g=i(o+c);T=i(T*g),g=i(p+m),T=i(T-g),g=i(e+s);let v=i(o+a);return g=i(g*v),v=i(p+b),g=i(g-v),v=i(r+s),l=i(c+a),v=i(v*l),l=i(m+b),v=i(v-l),y=i(u*g),l=i(U*b),y=i(l+y),l=i(m-y),y=i(m+y),w=i(l*y),m=i(p+p),m=i(m+p),b=i(u*b),g=i(U*g),m=i(m+b),b=i(p-b),b=i(u*b),g=i(g+b),p=i(m*g),w=i(w+p),p=i(v*g),l=i(T*l),l=i(l-p),p=i(T*m),y=i(v*y),y=i(y+p),new t(l,w,y)}subtract(n){return this.add(nt(n).negate())}multiply(n,e=!0){if(F(e,"safe"),!e&&n===0n)return P;if(q(n),n===1n)return this;if(this.equals(O))return Pn(n).p;let r=P,s=P,o=this;for(let c=0;e?c<256:n>0n;c++)n&1n?r=r.add(o):e&&(s=s.add(o)),o=o.double(),n>>=1n;return r}multiplyUnsafe(n){return this.multiply(n,!1)}toAffine(){let{X:n,Y:e,Z:r}=this;if(r===0n)return{x:0n,y:0n};if(r===1n)return{x:n,y:e};let s=$(r,V);if(i(r*s)!==1n)throw new Error("inverse invalid");return{x:i(n*s),y:i(e*s)}}assertValidity(){if(this.is0())throw new RangeError("bad point: ZERO");let{x:n,y:e}=this.toAffine();if(Z(n),Z(e),i(e*e)!==Vt(n))throw new RangeError(et);return this}toBytes(n=!0){F(n,"isCompressed");let{x:e,y:r}=this.assertValidity().toAffine(),s=E(e);return n?x(Ot(r),s):x(Uint8Array.of(4),s,E(r))}toHex(n){return it(this.toBytes(n))}},O=new A(vt,Tt,1n),P=new A(0n,1n,0n);A.BASE=O;A.ZERO=P;var lt=(t,n,e)=>O.multiply(n,!1).add(t.multiply(e,!1)).assertValidity(),R=t=>at("0x"+(it(t)||"0")),Y=(t,n,e)=>R(t.subarray(n,e)),E=t=>ft(Rt(z(t,0n,2n**256n),d*2)),X=t=>{let n=R(h(t,d,"secret key"));return z(n,1n,B,"invalid secret key: outside of range")},yt=t=>t>B>>1n,Nt=(t,n,e)=>(t===e?0:2)|Number(n&1n),_t=(t,n=!0)=>O.multiply(X(t)).toBytes(n),yn=t=>{try{return!!X(t)}catch{return!1}},hn=(t,n)=>{n!==void 0&&F(n,"isCompressed");try{let e=t.length;return n===!0&&e!==33||n===!1&&e!==65?!1:!!A.fromBytes(t)}catch{return!1}},rt=t=>{if(t!=null&&[0,1,2,3].includes(t))return t;throw new Error("invalid recovery id")},D=t=>{if(t!==void 0){if(typeof t!="string")throw new TypeError('"format" expected string, got type='+typeof t);if(t==="der")throw new RangeError('Signature format "der" is not supported: switch to noble-curves');if(t!==C&&t!==I)throw new RangeError("Signature format must be one of: compact, recovered, der")}},J=(t,n=C)=>{if(D(n),t instanceof N)throw new TypeError("Signature must be in Uint8Array, use .toBytes()");return h(t,64+ +(n===I),"signature")},N=class t{r;s;recovery;constructor(n,e,r){this.r=q(n),this.s=q(e),r!=null&&(this.recovery=rt(r)),_(this)}static fromBytes(n,e=C){n=J(n,e);let r;e===I&&(r=n[0],n=n.subarray(1));let s=Y(n,0,d),o=Y(n,d,64);return new t(s,o,r)}addRecoveryBit(n){return new t(this.r,this.s,n)}hasHighS(){return yt(this.s)}toBytes(n=C){D(n);let{r:e,s:r,recovery:s}=this,o=x(E(e),E(r));return n===I?x(Uint8Array.of(rt(s)),o):o}},dn=8192,Pt="input is too large",ht=(t,n)=>!n&&t.length>dn,Kt=t=>{if(ht(t))throw new Error(Pt);let n=t.length*8-256,e=R(t);return n>0?e>>at(n):e},dt=t=>S(Kt(h(t))),Zt=(t,n)=>{let e=h(t,void 0,"message");if(ht(e,n))throw new Error(Pt);return K(e)},C="compact",I="recovered",xt="SHA-256",Yt={hmacSha256Async:async(t,n)=>{h(t,void 0,"key");let e=bt(),r=H(n,"message");try{let s={name:"HMAC",hash:xt,length:t.length*8},o=await e.importKey("raw",t,s,!1,["sign"]);return new Uint8Array(await e.sign("HMAC",o,r))}finally{r.fill(0)}},hmacSha256:void 0,sha256Async:async t=>new Uint8Array(await bt().digest(xt,h(t,void 0,"message"))),sha256:void 0},j=(t,n,e)=>{let r=h(t,void 0,"message");return n?e?L("sha256Async",r):M("sha256",r):r},It=new Uint8Array(0),Xt=Uint8Array.of(0),jt=Uint8Array.of(1),kt="drbg: tried max amount of iterations",gn=(t,n)=>{let e=new Uint8Array(d),r=new Uint8Array(d),s=0,o=()=>{e.fill(1),r.fill(0)},c=(...f)=>M("hmacSha256",r,x(e,...f)),a=(f=It)=>{r.set(c(Xt,f)),e.set(c()),f.length!==0&&(r.set(c(jt,f)),e.set(c()))},u=()=>{if(s++>=1e3)throw new Error(kt);return e.set(c()),e};o();try{a(t);let f;for(;!(f=n(u()));)a();return f}finally{o()}},wn=async(t,n)=>{let e=new Uint8Array(d),r=new Uint8Array(d),s=0,o=()=>{e.fill(1),r.fill(0)},c=(...f)=>L("hmacSha256Async",r,x(e,...f)),a=async(f=It)=>{r.set(await c(Xt,f)),e.set(await c()),f.length!==0&&(r.set(await c(jt,f)),e.set(await c()))},u=async()=>{if(s++>=1e3)throw new Error(kt);return e.set(await c()),e};o();try{await a(t);let f;for(;!(f=n(await u()));)await a();return f}finally{o()}},Ht=(t,n,e,r)=>{let[s,,o,c]=e,a=dt(t),u=X(n),f=[E(u),E(a)];c!==void 0&&c!==!1&&f.push(h(c===!0?G(d):c,void 0,"extraEntropy"));let l=w=>{let y=Kt(w);if(!(1n<=y&&y<B))return;let U=$(y,B),p=O.multiply(y).toAffine(),m=S(p.x);if(m===0n)return;let b=S(U*(a+m*u));if(b===0n)return;let T=Nt(p.x,p.y,m),g=b;return s&&yt(b)&&(g=B-b,T^=1),new N(m,g,T).toBytes(o)};return r(x(...f),l)},Mt=(t,n,e,r)=>{let[s,,o]=r;J(t,o),h(e,void 0,"publicKey");try{let{r:c,s:a,recovery:u}=N.fromBytes(t,o),f=dt(n),l=A.fromBytes(e);if(s&&yt(a))return!1;let w=$(a,B),{x:y,y:U}=lt(l,S(f*w),S(c*w)).toAffine();return S(y)!==c?!1:o!==I||u===Nt(y,U,c)}catch{return!1}},At=(t,n)=>Object.prototype.hasOwnProperty.call(t,n),st=(t,n)=>{if(At(t,n))return t[n];if(n in t){for(let e=Object.getPrototypeOf(t);e!==null;e=Object.getPrototypeOf(e))if(At(e,n)){if(e===Object.prototype)return;throw new TypeError(`"${n}" option must be an own property`)}}},Q=(t,n)=>{let e=st(t,n);return e===void 0?!0:F(e,n)},k=(t,n=!1)=>{if(typeof t!="object"||t===null||Array.isArray(t)||ArrayBuffer.isView(t)||Object.prototype.toString.call(t)!=="[object Object]")throw new TypeError("expected valid options object");let e=st(t,"extraEntropy"),r=st(t,"format");return D(r),[Q(t,"lowS"),Q(t,"prehash"),r??C,n&&e!==void 0&&typeof e!="boolean"?H(e,"extraEntropy"):e]},pn=(t,n,e={})=>{let r=k(e);D(r[2]);let s=j(t,r[1],!1);return Ht(s,n,r,gn)},mn=async(t,n,e={})=>{let r=k(e,!0);D(r[2]);let s=Zt(t,r[1]),o=H(n,"secret key",d),c=await j(s,r[1],!0);return Ht(c,o,r,wn)},bn=(t,n,e,r={})=>{let s=k(r),o=j(n,s[1],!1);return Mt(t,o,e,s)},En=async(t,n,e,r={})=>{let s=k(r),o=J(t,s[2]),c=h(n,void 0,"message"),a=h(e,void 0,"publicKey");if(ht(c,s[1])||a.length!==33&&a.length!==65)return!1;let u=K(o),f=K(c),l=K(a),w=await j(f,s[1],!0);return Mt(u,w,l,s)},Ct=(t,n,e)=>{let{r,s,recovery:o}=N.fromBytes(t,"recovered"),c=rt(o),a=dt(n),u=c>1?r+B:r;Z(u);let f=$(u,B),l=A.fromBytes(x(Ot(at(c)),E(u)));return lt(l,S(-a*f),S(s*f)).toBytes(e)},xn=(t,n,e={})=>{let r=k(e)[1],s=Q(e,"isCompressed"),o=j(n,r,!1);return Ct(t,o,s)},An=async(t,n,e={})=>{let r=k(e)[1],s=Q(e,"isCompressed"),o=K(J(t,I)),c=Zt(n,r),a=await j(c,r,!0);return Ct(o,a,s)},Bn=(t,n,e=!0)=>A.fromBytes(n).multiply(X(t)).toBytes(e),Gt=t=>{if(t=t===void 0?G(48):t,h(t),t.length<48||t.length>1024)throw new RangeError("expected 48-1024b");let n=i(R(t),B-1n);return E(n+1n)},zt=t=>n=>{let e=Gt(n);return{secretKey:e,publicKey:t(e)}},Sn=zt(_t),vn=_({hexToBytes:ft,bytesToHex:it,concatBytes:x,bytesToNumberBE:R,numberToBytesBE:E,mod:i,invert:$,randomBytes:G,secretKeyToScalar:X,abytes:h}),Tn=_({isValidSecretKey:yn,isValidPublicKey:hn,randomSecretKey:Gt}),$t=t=>Uint8Array.from("BIP0340/"+t,n=>n.charCodeAt(0)),ot=(t,...n)=>{let e=M("sha256",$t(t));return M("sha256",x(e,e,...n))},ct=(t,...n)=>L("sha256Async",$t(t)).then(e=>L("sha256Async",x(e,e,...n))),gt=t=>{let n=X(t),e=O.multiply(n),{x:r,y:s}=e.assertValidity().toAffine(),o=W(s)?n:S(-n),c=E(r);return{d:o,px:c}},wt=t=>S(R(t)),Dt=(...t)=>wt(ot("challenge",...t)),Ft=async(...t)=>wt(await ct("challenge",...t)),Lt=t=>gt(t).px,Rn=zt(Lt),qt=(t,n,e)=>{let r=H(t,"message"),{px:s,d:o}=gt(n);return{m:r,px:s,d:o,a:H(e,"auxRand",d)}},pt=t=>{let n=wt(t);if(n===0n)throw new Error("sign failed: k is zero");let{px:e,d:r}=gt(E(n));return{rx:e,k:r}},Qt=(t,n,e,r)=>x(n,E(S(t+e*r))),Wt="invalid signature produced",Un=(t,n,e=G(d))=>{let{m:r,px:s,d:o,a:c}=qt(t,n,e),a=E(o^R(ot("aux",c))),{rx:u,k:f}=pt(ot("nonce",a,s,r)),l=Qt(f,u,Dt(u,s,r),o);if(!tn(l,r,s))throw new Error(Wt);return l},Vn=async(t,n,e=G(d))=>{let{m:r,px:s,d:o,a:c}=qt(t,n,e),a=E(o^R(await ct("aux",c))),{rx:u,k:f}=pt(await ct("nonce",a,s,r)),l=Qt(f,u,await Ft(u,s,r),o);if(!await nn(l,r,s))throw new Error(Wt);return l},On=(t,n)=>t instanceof Promise?t.then(n):n(t),Jt=(t,n,e,r)=>{let s=h(t,64,"signature"),o=h(n,void 0,"message"),c=h(e,d,"publicKey"),a,u,f,l;try{let w=R(c);a=ut(w),u=Z(Y(s,0,d)),f=q(Y(s,d,64)),l=x(E(u),c,o)}catch{return!1}return On(r(l),w=>{try{let{x:y,y:U}=lt(a,f,S(-w)).toAffine();return!(!W(U)||y!==u)}catch{return!1}})},tn=(t,n,e)=>Jt(t,n,e,Dt),nn=async(t,n,e)=>Jt(t,n,e,Ft),Nn=_({keygen:Rn,getPublicKey:Lt,sign:Un,verify:tn,signAsync:Vn,verifyAsync:nn}),_n=()=>{let t=[],n=O,e=n;for(let r=0;r<33;r++){e=n,t.push(e);for(let s=1;s<128;s++)e=e.add(n),t.push(e);n=e.double()}return t},Bt,St=(t,n)=>{let e=n.negate();return t?e:n},Pn=t=>{let n=Bt||(Bt=_n()),e=P,r=O;for(let s=0;s<33;s++){let o=Number(t&255n);t>>=8n,o>128&&(o-=256,t+=1n);let c=s*128,a=c+Math.abs(o)-1,u=s%2!==0,f=o<0;o===0?r=r.add(St(u,n[c])):e=e.add(St(f,n[a]))}if(t!==0n)throw new Error("invalid wnaf");return{p:e,f:r}},Kn=_({lift_x:ut,extractK:pt});return fn(Zn);})();
+/*! Bundled license information:
+
+@noble/secp256k1/index.js:
+  (*! noble-secp256k1 - MIT License (c) 2019 Paul Miller (paulmillr.com) *)
+*/
+</script>
+<script id="core-src" type="text/plain">/* ============================================================================
+ *  CORE — ядро «цифровой артиллерии» (secp256k1)
+ *
+ *  P = k·G,   k = n·M + b,   M = 2^w
+ *
+ *  ПОЛЕ 1 (заряд):   таблица точек  b·G,  b = 0 … M-1,  M = 2^w  (w ≤ 25)
+ *  ПОЛЕ 2 (сектор):  кандидаты n (дальность) из диапазона ключа
+ *
+ *  Выстрел при дальности n:   R = P − n·M·G
+ *  Попадание: R совпала с одной из точек b·G  →  k = n·M ± b
+ *
+ *  Горячий цикл — якобиановы координаты (x = X/Z², y = Y/Z³),
+ *  сложение с аффинной точкой (mixed addition) + пакетная инверсия.
+ *  Библиотека @noble/secp256k1 используется для разбора ключа и проверки.
+ * ========================================================================== */
+(function (root) {
+  'use strict';
+
+  const PMOD = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn;
+  const NMOD = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
+  let Point = null;
+  function init(pt) { Point = pt; }
+
+  function now() {
+    return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  }
+
+  function powMod(a, e) {
+    a %= PMOD;
+    let r = 1n;
+    while (e > 0n) {
+      if (e & 1n) r = (r * a) % PMOD;
+      a = (a * a) % PMOD;
+      e >>= 1n;
+    }
+    return r;
+  }
+
+  /* ---------- якобианова арифметика -------------------------------------- */
+
+  /* Удвоение: 2·(X,Y,Z) */
+  function dbl(X, Y, Z) {
+    const Y2 = (Y * Y) % PMOD;
+    const S = (4n * X % PMOD) * Y2 % PMOD;
+    const M = (3n * X % PMOD) * X % PMOD;
+    let x3 = (M * M - 2n * S) % PMOD; if (x3 < 0n) x3 += PMOD;
+    const Y4 = (Y2 * Y2) % PMOD;
+    let y3 = (M * ((S - x3 + PMOD) % PMOD) - 8n * Y4) % PMOD; if (y3 < 0n) y3 += PMOD;
+    const z3 = (2n * Y % PMOD) * Z % PMOD;
+    return [x3, y3, z3];
+  }
+
+  /* Сложение: якобиан (X1,Y1,Z1) + аффинная точка (x2,y2). P ≠ ±Q */
+  function madd(X1, Y1, Z1, x2, y2) {
+    const z1z1 = (Z1 * Z1) % PMOD;
+    const u2 = (x2 * z1z1) % PMOD;
+    const s2 = (((y2 * Z1) % PMOD) * z1z1) % PMOD;
+    let h = u2 - X1; if (h < 0n) h += PMOD;
+    const hh = (h * h) % PMOD;
+    const i = (4n * hh) % PMOD;
+    const j = (h * i) % PMOD;
+    let r = s2 - Y1; if (r < 0n) r += PMOD;
+    r = (2n * r) % PMOD;
+    const v = (X1 * i) % PMOD;
+    let x3 = ((r * r) % PMOD - j - v - v) % PMOD; if (x3 < 0n) x3 += PMOD;
+    let y3 = ((r * ((v - x3 + PMOD) % PMOD)) % PMOD - ((2n * Y1 % PMOD) * j) % PMOD) % PMOD;
+    if (y3 < 0n) y3 += PMOD;
+    let z3 = (Z1 + h) % PMOD;
+    z3 = (z3 * z3 - z1z1 - hh) % PMOD; if (z3 < 0n) z3 += PMOD;
+    return [x3, y3, z3];
+  }
+
+  /* Одна точка якобиана → аффинная (null = бесконечность) */
+  function toAffine(X, Y, Z) {
+    if (Z === 0n) return null;
+    const zi = powMod(Z, PMOD - 2n);
+    const z2 = (zi * zi) % PMOD;
+    return { x: (X * z2) % PMOD, y: (((Y * z2) % PMOD) * zi) % PMOD };
+  }
+
+  /* Пакетная инверсия: x-координаты для массива якобиановых точек.
+     Одно обращение на всю пачку. null = бесконечность. */
+  function batchX(bx, by, bz, n) {
+    const pre = new Array(n + 1);
+    pre[0] = 1n;
+    for (let i = 0; i < n; i++) {
+      let z = bz[i]; if (z === 0n) z = 1n;
+      pre[i + 1] = (pre[i] * z) % PMOD;
+    }
+    let inv = powMod(pre[n], PMOD - 2n);
+    const xs = new Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      let z = bz[i]; if (z === 0n) z = 1n;
+      const zinv = (inv * pre[i]) % PMOD;
+      inv = (inv * z) % PMOD;
+      if (bz[i] === 0n) { xs[i] = null; continue; }
+      const z2 = (zinv * zinv) % PMOD;
+      xs[i] = (bx[i] * z2) % PMOD;
+    }
+    return xs;
+  }
+
+  /* ---------- хеш-таблица «заряда» ---------------------------------------- */
+  function xLo(x) { return Number(x & 0xffffffffn) >>> 0; }
+  function xHi(x) { return Number((x >> 32n) & 0xffffffffn) >>> 0; }
+
+  class Table {
+    constructor(bits) {
+      this.bits = bits;
+      this.size = Math.pow(2, bits);
+      let cap = 1;
+      while (cap < this.size / 0.7) cap *= 2;
+      this.cap = cap;
+      this.mask = cap - 1;
+      this.lo = new Uint32Array(cap);
+      this.hi = new Uint32Array(cap);
+      this.val = new Uint32Array(cap);      // b + 1, 0 = пусто
+      this.count = 0;
+    }
+    memoryBytes() { return this.cap * 12; }
+    static fromParts(bits, lo, hi, val, count) {
+      const t = Object.create(Table.prototype);
+      t.bits = bits; t.size = Math.pow(2, bits);
+      t.cap = lo.length; t.mask = t.cap - 1;
+      t.lo = lo; t.hi = hi; t.val = val; t.count = count;
+      return t;
+    }
+    insert(x, b) {
+      const lo = xLo(x), hi = xHi(x);
+      let i = (lo ^ Math.imul(hi, 0x9e3779b1)) & this.mask;
+      while (this.val[i] !== 0) i = (i + 1) & this.mask;
+      this.lo[i] = lo; this.hi[i] = hi; this.val[i] = b + 1; this.count++;
+    }
+    lookup(x) {
+      const lo = xLo(x), hi = xHi(x);
+      let i = (lo ^ Math.imul(hi, 0x9e3779b1)) & this.mask;
+      for (;;) {
+        const v = this.val[i];
+        if (v === 0) return -1;
+        if (this.lo[i] === lo && this.hi[i] === hi) return v - 1;
+        i = (i + 1) & this.mask;
+      }
+    }
+  }
+
+  /* Сборка «заряда»: b·G для b = 1 … M−1.  b = 0 — бесконечность (особый случай). */
+  function buildTable(bits, onProgress) {
+    const tbl = new Table(bits);
+    const M = tbl.size;
+    const CH = 1024;
+    const bx = new Array(CH), by = new Array(CH), bz = new Array(CH);
+    const g = Point.BASE.toAffine();
+    const Gx = g.x, Gy = g.y;
+
+    let X = Gx, Y = Gy, Z = 1n;           // b = 1
+    let filled = 0, startB = 1;
+
+    bx[filled] = X; by[filled] = Y; bz[filled] = Z; filled++;
+    let t = dbl(X, Y, Z); X = t[0]; Y = t[1]; Z = t[2];      // b = 2
+
+    for (let b = 2; b < M; b++) {
+      bx[filled] = X; by[filled] = Y; bz[filled] = Z; filled++;
+      t = madd(X, Y, Z, Gx, Gy); X = t[0]; Y = t[1]; Z = t[2];
+      if (filled === CH) {
+        const xs = batchX(bx, by, bz, CH);
+        for (let i = 0; i < CH; i++) tbl.insert(xs[i], startB + i);
+        startB += CH; filled = 0;
+        if (onProgress) onProgress(b, M);
+      }
+    }
+    if (filled > 0) {
+      const xs = batchX(bx, by, bz, filled);
+      for (let i = 0; i < filled; i++) tbl.insert(xs[i], startB + i);
+    }
+    if (onProgress) onProgress(M, M);
+    return tbl;
+  }
+
+  /* ---------- стрельба ---------------------------------------------------- */
+  class Shooter {
+    constructor(Px, Py, bits, aStart, aEnd, tbl) {
+      this.Px = Px; this.Py = Py;
+      this.bits = bits;
+      this.tbl = tbl;
+      this.aStart = aStart;
+      this.aEnd = aEnd;                        // включительно
+      this.M = 1n << BigInt(bits);
+
+      const Mg = Point.BASE.multiplyUnsafe(this.M).toAffine();
+      this.sx = Mg.x;
+      this.sy = PMOD - Mg.y;                   // шаг = −M·G
+
+      this.a = aStart;
+      this.shots = 0;
+      this.done = false;
+      this.setA(aStart);
+    }
+
+    /* R = P − a·M·G  (полная переустановка прицела) */
+    setA(a) {
+      const s = (NMOD - ((a * this.M) % NMOD)) % NMOD;
+      const Q = Point.BASE.multiplyUnsafe(s);
+      const R = Q.add(Point.fromAffine({ x: this.Px, y: this.Py })).toAffine();
+      if (R.x === 0n && R.y === 0n) {          // бесконечность → k = a·M
+        this.X = 0n; this.Y = 0n; this.Z = 0n;
+      } else {
+        this.X = R.x; this.Y = R.y; this.Z = 1n;
+      }
+      this.a = a;
+    }
+
+    verify(k) {
+      if (k <= 0n) return false;
+      const q = Point.BASE.multiplyUnsafe(k % NMOD).toAffine();
+      return q.x === this.Px && q.y === this.Py;
+    }
+
+    /* Проверка совпадения: R(a) == b·G ? */
+    check(a, x, y, b) {
+      const T = Point.BASE.multiplyUnsafe(BigInt(b)).toAffine();
+      if (T.x !== x) return null;                       // коллизия хеша — мимо
+      let k = null;
+      if (T.y === y) k = a * this.M + BigInt(b);
+      else if (T.y === PMOD - y) k = a * this.M - BigInt(b);
+      if (k === null) return null;
+      if (!this.verify(k)) return null;
+      return { k: k, b: BigInt(b), a: a, x: x, y: y };
+    }
+
+    /* Одна пачка из CH выстрелов. Возвращает попадание или null. */
+    step() {
+      const CH = 1024;
+      if (this.a > this.aEnd) { this.done = true; return null; }
+      const a0 = this.a;
+      const left = Number((this.aEnd - a0) + 1n);
+      const cnt = Math.min(CH, left);
+      const bx = new Array(cnt), by = new Array(cnt), bz = new Array(cnt);
+
+      let X = this.X, Y = this.Y, Z = this.Z;
+      for (let i = 0; i < cnt; i++) {
+        bx[i] = X; by[i] = Y; bz[i] = Z;
+        const t = madd(X, Y, Z, this.sx, this.sy);
+        X = t[0]; Y = t[1]; Z = t[2];
+      }
+      this.X = X; this.Y = Y; this.Z = Z;
+
+      const xs = batchX(bx, by, bz, cnt);
+      let hit = null;
+      for (let i = 0; i < cnt; i++) {
+        const ai = a0 + BigInt(i);
+        const x = xs[i];
+        if (x === null) {                              // бесконечность → b = 0
+          const k = ai * this.M;
+          if (this.verify(k)) { hit = { k: k, b: 0n, a: ai, x: 0n, y: 0n }; break; }
+          continue;
+        }
+        const b = this.tbl.lookup(x);
+        if (b >= 0) {
+          const aff = toAffine(bx[i], by[i], bz[i]);
+          const h = this.check(ai, aff.x, aff.y, b);
+          if (h) { hit = h; break; }
+        }
+      }
+      this.a = a0 + BigInt(cnt);
+      this.shots += cnt;
+      if (this.a > this.aEnd) this.done = true;
+      return hit;
+    }
+
+    /* Стрельба до deadline (performance.now()). Возвращает попадание или null. */
+    shoot(deadline) {
+      while (now() < deadline) {
+        if (this.done) return null;
+        const h = this.step();
+        if (h) return h;
+      }
+      return null;
+    }
+
+    /* Ровно один выстрел: возвращает точку, куда прилетел снаряд. */
+    oneShot() {
+      if (this.a > this.aEnd) { this.done = true; return { hit: null, point: null, a: this.a, done: true }; }
+      const a = this.a;
+      const aff = toAffine(this.X, this.Y, this.Z);
+      let hit = null;
+      if (aff === null) {
+        const k = a * this.M;
+        if (this.verify(k)) hit = { k: k, b: 0n, a: a, x: 0n, y: 0n };
+      } else {
+        const b = this.tbl.lookup(aff.x);
+        if (b >= 0) hit = this.check(a, aff.x, aff.y, b);
+      }
+      const t = madd(this.X, this.Y, this.Z, this.sx, this.sy);
+      this.X = t[0]; this.Y = t[1]; this.Z = t[2];
+      this.a = a + 1n; this.shots++;
+      if (this.a > this.aEnd) this.done = true;
+      return { hit: hit, point: aff, a: a, done: this.done };
+    }
+
+    /* x текущей точки прицела (для телеметрии) */
+    currentX() {
+      const a = toAffine(this.X, this.Y, this.Z);
+      return a ? a.x : 0n;
+    }
+  }
+
+  /* ---------- s·G (якобиан, 4-битные окна) -------------------------------- */
+  let G_TAB = null;
+  function gTab() {
+    if (!G_TAB) {
+      G_TAB = [null];
+      for (let i = 1; i < 16; i++) {
+        const p = Point.BASE.multiplyUnsafe(BigInt(i)).toAffine();
+        G_TAB.push({ x: p.x, y: p.y });
+      }
+    }
+    return G_TAB;
+  }
+
+  function mulG(s) {
+    const T = gTab();
+    const hex = s.toString(16);
+    let X = 0n, Y = 0n, Z = 0n;                 // бесконечность
+    for (let i = 0; i < hex.length; i++) {
+      const d = parseInt(hex[i], 16);
+      if (Z !== 0n) {
+        for (let k = 0; k < 4; k++) { const t = dbl(X, Y, Z); X = t[0]; Y = t[1]; Z = t[2]; }
+      }
+      if (d) {
+        if (Z === 0n) { X = T[d].x; Y = T[d].y; Z = 1n; }
+        else { const t = madd(X, Y, Z, T[d].x, T[d].y); X = t[0]; Y = t[1]; Z = t[2]; }
+      }
+    }
+    return [X, Y, Z];
+  }
+
+  /* ============================================================================
+   *  RANDOM SHOOTER — «случайная дальность»
+   *  Выстрел:  R = P − n·G ,  n выбирается случайно из [nLo, nHi]
+   *  Попадание в базу b·G (b < M)  →  k = n + b  (или n − b)
+   * ========================================================================== */
+  /* ============================================================================
+   *  RANDOM SHOOTER — «случайная дальность»
+   *  Выстрел:  n ← случайно из [nLo, nHi] ,  R = P − n·G
+   *  Попадание в базу b·G (b < M)  →  k = n + b  (или n − b)
+   *  Пачка = B независимых случайных n, одна общая инверсия на пачку.
+   * ========================================================================== */
+  class RandomShooter {
+    constructor(Px, Py, bits, tbl, nLo, nHi, batch) {
+      this.Px = Px; this.Py = Py;
+      this.bits = bits;
+      this.tbl = tbl;
+      this.M = 1n << BigInt(bits);
+      this.nLo = nLo; this.nHi = nHi;
+      this.batch = batch || 64;
+      const g = Point.BASE.toAffine();
+      this.gx = g.x; this.gy = PMOD - g.y;      // шаг −G
+      this.shots = 0;
+      this.done = false;
+      this.lastN = nLo;
+      this.lastX = 0n;
+    }
+
+    /* случайное n из [nLo, nHi] (без смещения) */
+    _randN() {
+      const span = this.nHi - this.nLo + 1n;
+      if (span <= 1n) return this.nLo;
+      const bytes = Math.ceil(span.toString(2).length / 8);
+      const buf = new Uint8Array(bytes);
+      const space = 1n << BigInt(bytes * 8);
+      const lim = space - (space % span);
+      for (;;) {
+        (typeof crypto !== 'undefined' ? crypto : self.crypto).getRandomValues(buf);
+        let x = 0n;
+        for (let i = 0; i < bytes; i++) x = (x << 8n) | BigInt(buf[i]);
+        if (x < lim) return this.nLo + (x % span);
+      }
+    }
+
+    /* R = P − n·G в якобиане; R = ∞ → Z = 0.
+       n·G считаем по короткому n (149 бит), минус — отражением Y. */
+    _shot(n) {
+      const T = mulG(n);
+      if (T[2] === 0n) return [this.Px, this.Py, 1n];
+      const ny = T[1] === 0n ? 0n : PMOD - T[1];
+      return madd(T[0], ny, T[2], this.Px, this.Py);
+    }
+
+    verify(k) {
+      if (k <= 0n) return false;
+      const q = Point.BASE.multiplyUnsafe(k % NMOD).toAffine();
+      return q.x === this.Px && q.y === this.Py;
+    }
+
+    /* R(n) == b·G ?   →   k = n + b  (или n − b) */
+    check(n, x, y, b) {
+      const T = Point.BASE.multiplyUnsafe(BigInt(b)).toAffine();
+      if (T.x !== x) return null;
+      let k = null;
+      if (T.y === y) k = n + BigInt(b);
+      else if (T.y === PMOD - y) k = n - BigInt(b);
+      if (k === null || k <= 0n) return null;
+      if (!this.verify(k)) return null;
+      return { k: k, b: BigInt(b), a: n, x: x, y: y };
+    }
+
+    /* пачка из B независимых случайных n */
+    step() {
+      if (this.done) return null;
+      const B = this.batch;
+      const ns = new Array(B), bx = new Array(B), by = new Array(B), bz = new Array(B);
+      for (let i = 0; i < B; i++) {
+        const n = this._randN();
+        ns[i] = n;
+        const R = this._shot(n);
+        bx[i] = R[0]; by[i] = R[1]; bz[i] = R[2];
+      }
+
+      const xs = batchX(bx, by, bz, B);
+      let hit = null;
+      for (let i = 0; i < B; i++) {
+        const n = ns[i], x = xs[i];
+        if (x === null) {
+          if (this.verify(n)) { hit = { k: n, b: 0n, a: n, x: 0n, y: 0n }; break; }
+          continue;
+        }
+        const b = this.tbl.lookup(x);
+        if (b >= 0) {
+          const aff = toAffine(bx[i], by[i], bz[i]);
+          const h = this.check(n, aff.x, aff.y, b);
+          if (h) { hit = h; break; }
+        }
+      }
+
+      this.shots += B;
+      this.lastN = ns[B - 1];
+      this.lastX = xs[B - 1] === null ? 0n : xs[B - 1];
+      return hit;
+    }
+
+    shoot(deadline) {
+      while (now() < deadline) {
+        if (this.done) return null;
+        const h = this.step();
+        if (h) return h;
+      }
+      return null;
+    }
+
+    /* ровно один случайный выстрел: точка, куда прилетел снаряд */
+    oneShot() {
+      if (this.done) return { hit: null, point: null, a: this.lastN, done: true };
+      const n = this._randN();
+      const R = this._shot(n);
+      const aff = toAffine(R[0], R[1], R[2]);
+      let hit = null;
+      if (aff === null) {
+        if (this.verify(n)) hit = { k: n, b: 0n, a: n, x: 0n, y: 0n };
+      } else {
+        const b = this.tbl.lookup(aff.x);
+        if (b >= 0) hit = this.check(n, aff.x, aff.y, b);
+      }
+      this.shots++;
+      this.lastN = n;
+      this.lastX = aff ? aff.x : 0n;
+      return { hit: hit, point: aff, a: n, done: this.done };
+    }
+
+    currentX() { return this.lastX; }
+    currentA() { return this.lastN; }
+  }
+
+  root.TeraCore = {
+    init: init,
+    Table: Table,
+    buildTable: buildTable,
+    Shooter: Shooter,
+    RandomShooter: RandomShooter,
+    mulG: mulG,
+    batchX: batchX,
+    toAffine: toAffine,
+    madd: madd,
+    dbl: dbl,
+    powMod: powMod,
+    PMOD: PMOD,
+    NMOD: NMOD,
+    now: now
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script id="worker-src" type="text/plain">/* ============================================================================
+ *  WORKER — исполняется внутри Web Worker (lib + core + этот файл)
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  const Core = self.TeraCore;
+  Core.init(self.nobleSecp256k1.Point);
+
+  let table = null, tableBits = 0, shooter = null, running = false;
+  let lastShots = 0, lastT = 0;
+
+  self.onmessage = function (ev) {
+    const m = ev.data || {};
+    try {
+      switch (m.cmd) {
+        case 'build':     build(m.bits); break;
+        case 'loadTable': loadTable(m); break;
+        case 'shoot':     startShoot(m); break;
+        case 'shootRandom': startShootRandom(m); break;
+        case 'stop':      running = false; break;
+        case 'volley':    volley(m); break;
+        case 'volleyRandom': volleyRandom(m); break;
+      }
+    } catch (e) {
+      self.postMessage({ type: 'error', message: String((e && e.message) || e) });
+    }
+  };
+
+  /* ---- сборка «заряда» --------------------------------------------------- */
+  function build(bits) {
+    const t0 = performance.now();
+    let lastPost = 0;
+    table = Core.buildTable(bits, function (done, total) {
+      const t = performance.now();
+      if (t - lastPost > 120) {
+        lastPost = t;
+        self.postMessage({ type: 'buildProgress', done: done, total: total });
+      }
+    });
+    tableBits = bits;
+    self.postMessage({
+      type: 'tableBuilt',
+      bits: bits,
+      ms: performance.now() - t0,
+      memBytes: table.memoryBytes(),
+      count: table.count,
+      lo: table.lo, hi: table.hi, val: table.val
+    });
+  }
+
+  function loadTable(m) {
+    table = Core.Table.fromParts(m.bits, m.lo, m.hi, m.val, m.count);
+    tableBits = m.bits;
+    self.postMessage({ type: 'tableLoaded', bits: m.bits });
+  }
+
+  /* ---- стрельба ---------------------------------------------------------- */
+  function makeShooter(m) {
+    if (!table || tableBits !== m.bits) throw new Error('нет заряда для окна 2^' + m.bits);
+    return new Core.Shooter(
+      BigInt('0x' + m.px), BigInt('0x' + m.py),
+      m.bits, BigInt('0x' + m.aStart), BigInt('0x' + m.aEnd), table
+    );
+  }
+
+  function startShoot(m) {
+    shooter = makeShooter(m);
+    running = true;
+    lastShots = 0;
+    lastT = performance.now();
+    self.postMessage({ type: 'started', aStart: m.aStart });
+    setTimeout(tick, 0);
+  }
+
+  function startShootRandom(m) {
+    if (!table || tableBits !== m.bits) throw new Error('нет заряда для окна 2^' + m.bits);
+    shooter = new Core.RandomShooter(
+      BigInt('0x' + m.px), BigInt('0x' + m.py), m.bits, table,
+      BigInt("0x" + m.nLo), BigInt("0x" + m.nHi), m.batch || 64
+    );
+    running = true;
+    lastShots = 0;
+    lastT = performance.now();
+    self.postMessage({ type: 'started', mode: 'random' });
+    setTimeout(tick, 0);
+  }
+
+  function tick() {
+    if (!running || !shooter) return;
+    const hit = shooter.shoot(performance.now() + 55);
+    const t = performance.now();
+    const shots = shooter.shots;
+    const dt = (t - lastT) / 1000;
+    const speed = dt > 0 ? (shots - lastShots) / dt : 0;
+    lastShots = shots;
+    lastT = t;
+
+    self.postMessage({
+      type: 'stats',
+      shots: shots,
+      speed: speed,
+      a: (shooter.currentA ? shooter.currentA() : shooter.a).toString(16),
+      rx: shooter.currentX().toString(16),
+      done: shooter.done
+    });
+
+    if (hit) {
+      running = false;
+      self.postMessage(hitMsg(hit, shots));
+      return;
+    }
+    if (shooter.done) {
+      running = false;
+      self.postMessage({ type: 'exhausted', shots: shots });
+      return;
+    }
+    setTimeout(tick, 0);
+  }
+
+  function hitMsg(h, shots) {
+    return {
+      type: 'hit',
+      k: h.k.toString(16), b: h.b.toString(16), a: h.a.toString(16),
+      x: h.x.toString(16), y: h.y.toString(16),
+      shots: shots
+    };
+  }
+
+  function volleyRandom(m) {
+    if (!table || tableBits !== m.bits) throw new Error('нет заряда для окна 2^' + m.bits);
+    const sh = new Core.RandomShooter(
+      BigInt('0x' + m.px), BigInt('0x' + m.py), m.bits, table,
+      BigInt('0x' + m.nLo), BigInt('0x' + m.nHi), 1
+    );
+    const r = sh.oneShot();
+    self.postMessage({
+      type: 'volleyResult',
+      a: r.a.toString(16),
+      x: r.point ? r.point.x.toString(16) : null,
+      y: r.point ? r.point.y.toString(16) : null,
+      hit: r.hit ? {
+        k: r.hit.k.toString(16), b: r.hit.b.toString(16), a: r.hit.a.toString(16),
+        x: r.hit.x.toString(16), y: r.hit.y.toString(16)
+      } : null,
+      done: r.done
+    });
+  }
+
+  /* ---- один выстрел ------------------------------------------------------ */
+  function volley(m) {
+    const sh = makeShooter(m);
+    const r = sh.oneShot();
+    self.postMessage({
+      type: 'volleyResult',
+      a: r.a.toString(16),
+      x: r.point ? r.point.x.toString(16) : null,
+      y: r.point ? r.point.y.toString(16) : null,
+      hit: r.hit ? {
+        k: r.hit.k.toString(16), b: r.hit.b.toString(16), a: r.hit.a.toString(16),
+        x: r.hit.x.toString(16), y: r.hit.y.toString(16)
+      } : null,
+      done: r.done
+    });
+  }
+})();
+</script>
+<script>/* ============================================================================
+ *  HASH — sha256 + ripemd160 + base58check (чистый JS, для проверки адреса P)
+ * ========================================================================== */
+(function (root) {
+  'use strict';
+
+  /* ---------------- SHA-256 ---------------- */
+  const K256 = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+
+  function sha256(data) {
+    const l = data.length;
+    const padded = new Uint8Array(((l + 9 + 63) >> 6) << 6);
+    padded.set(data);
+    padded[l] = 0x80;
+    const dv = new DataView(padded.buffer);
+    const bits = l * 8;
+    dv.setUint32(padded.length - 8, Math.floor(bits / 4294967296));
+    dv.setUint32(padded.length - 4, bits >>> 0);
+
+    const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const w = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+    for (let off = 0; off < padded.length; off += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (hh + S1 + ch + K256[i] + w[i]) >>> 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+      h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+    }
+    const out = new Uint8Array(32);
+    const odv = new DataView(out.buffer);
+    for (let i = 0; i < 8; i++) odv.setUint32(i * 4, h[i]);
+    return out;
+  }
+
+  /* ---------------- RIPEMD-160 ---------------- */
+  const R1 = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    7, 4, 13, 1, 10, 6, 15, 3, 12, 0, 9, 5, 2, 14, 11, 8,
+    3, 10, 14, 4, 9, 15, 8, 1, 2, 7, 0, 6, 13, 11, 5, 12,
+    1, 9, 11, 10, 0, 8, 12, 4, 13, 3, 7, 15, 14, 5, 6, 2,
+    4, 0, 5, 9, 7, 12, 2, 10, 14, 1, 3, 8, 11, 6, 15, 13
+  ];
+  const R2 = [
+    5, 14, 7, 0, 9, 2, 11, 4, 13, 6, 15, 8, 1, 10, 3, 12,
+    6, 11, 3, 7, 0, 13, 5, 10, 14, 15, 8, 12, 4, 9, 1, 2,
+    15, 5, 1, 3, 7, 14, 6, 9, 11, 8, 12, 2, 10, 0, 4, 13,
+    8, 6, 4, 1, 3, 11, 15, 0, 5, 12, 2, 13, 9, 7, 10, 14,
+    12, 15, 10, 4, 1, 5, 8, 7, 6, 2, 13, 14, 0, 3, 9, 11
+  ];
+  const S1 = [
+    11, 14, 15, 12, 5, 8, 7, 9, 11, 13, 14, 15, 6, 7, 9, 8,
+    7, 6, 8, 13, 11, 9, 7, 15, 7, 12, 15, 9, 11, 7, 13, 12,
+    11, 13, 6, 7, 14, 9, 13, 15, 14, 8, 13, 6, 5, 12, 7, 5,
+    11, 12, 14, 15, 14, 15, 9, 8, 9, 14, 5, 6, 8, 6, 5, 12,
+    9, 15, 5, 11, 6, 8, 13, 12, 5, 12, 13, 14, 11, 8, 5, 6
+  ];
+  const S2 = [
+    8, 9, 9, 11, 13, 15, 15, 5, 7, 7, 8, 11, 14, 14, 12, 6,
+    9, 13, 15, 7, 12, 8, 9, 11, 7, 7, 12, 7, 6, 15, 13, 11,
+    9, 7, 15, 11, 8, 6, 6, 14, 12, 13, 5, 14, 13, 13, 7, 5,
+    15, 5, 8, 11, 14, 14, 6, 14, 6, 9, 12, 9, 12, 5, 15, 8,
+    8, 5, 12, 9, 12, 5, 14, 6, 8, 13, 6, 5, 15, 13, 11, 11
+  ];
+  const K1 = [0x00000000, 0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xa953fd4e];
+  const K2 = [0x50a28be6, 0x5c4dd124, 0x6d703ef3, 0x7a6d76e9, 0x00000000];
+
+  function rotl(x, n) { return ((x << n) | (x >>> (32 - n))) >>> 0; }
+
+  function ripemd160(data) {
+    const l = data.length;
+    const padded = new Uint8Array(((l + 9 + 63) >> 6) << 6);
+    padded.set(data);
+    padded[l] = 0x80;
+    const dv = new DataView(padded.buffer);
+    const bits = l * 8;
+    dv.setUint32(padded.length - 8, bits >>> 0, true);
+    dv.setUint32(padded.length - 4, Math.floor(bits / 4294967296), true);
+
+    let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+    const X = new Uint32Array(16);
+
+    for (let off = 0; off < padded.length; off += 64) {
+      for (let i = 0; i < 16; i++) X[i] = dv.getUint32(off + i * 4, true);
+      let al = h0, bl = h1, cl = h2, dl = h3, el = h4;
+      let ar = h0, br = h1, cr = h2, dr = h3, er = h4;
+      for (let j = 0; j < 80; j++) {
+        const r = (j / 16) | 0;
+        // левая линия
+        let f1, kk1;
+        if (r === 0) { f1 = bl ^ cl ^ dl; kk1 = K1[0]; }
+        else if (r === 1) { f1 = (bl & cl) | (~bl & dl); kk1 = K1[1]; }
+        else if (r === 2) { f1 = (bl | ~cl) ^ dl; kk1 = K1[2]; }
+        else if (r === 3) { f1 = (bl & dl) | (cl & ~dl); kk1 = K1[3]; }
+        else { f1 = bl ^ (cl | ~dl); kk1 = K1[4]; }
+        let t = (al + f1 + X[R1[j]] + kk1) >>> 0;
+        t = (rotl(t, S1[j]) + el) >>> 0;
+        al = el; el = dl; dl = rotl(cl, 10); cl = bl; bl = t;
+        // правая линия
+        let f2, kk2;
+        if (r === 0) { f2 = br ^ (cr | ~dr); kk2 = K2[0]; }
+        else if (r === 1) { f2 = (br & dr) | (cr & ~dr); kk2 = K2[1]; }
+        else if (r === 2) { f2 = (br | ~cr) ^ dr; kk2 = K2[2]; }
+        else if (r === 3) { f2 = (br & cr) | (~br & dr); kk2 = K2[3]; }
+        else { f2 = br ^ cr ^ dr; kk2 = K2[4]; }
+        t = (ar + f2 + X[R2[j]] + kk2) >>> 0;
+        t = (rotl(t, S2[j]) + er) >>> 0;
+        ar = er; er = dr; dr = rotl(cr, 10); cr = br; br = t;
+      }
+      const t = (h1 + cl + dr) >>> 0;
+      h1 = (h2 + dl + er) >>> 0;
+      h2 = (h3 + el + ar) >>> 0;
+      h3 = (h4 + al + br) >>> 0;
+      h4 = (h0 + bl + cr) >>> 0;
+      h0 = t;
+    }
+    const out = new Uint8Array(20);
+    const odv = new DataView(out.buffer);
+    odv.setUint32(0, h0, true); odv.setUint32(4, h1, true); odv.setUint32(8, h2, true);
+    odv.setUint32(12, h3, true); odv.setUint32(16, h4, true);
+    return out;
+  }
+
+  /* ---------------- base58check ---------------- */
+  const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  function base58check(version, payload) {
+    const buf = new Uint8Array(1 + payload.length + 4);
+    buf[0] = version;
+    buf.set(payload, 1);
+    const c = sha256(sha256(buf.subarray(0, 1 + payload.length)));
+    buf.set(c.subarray(0, 4), 1 + payload.length);
+    let n = 0n;
+    for (const b of buf) n = (n << 8n) | BigInt(b);
+    let s = '';
+    while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+    for (const b of buf) { if (b === 0) s = '1' + s; else break; }
+    return s;
+  }
+
+  root.TeraHash = { sha256: sha256, ripemd160: ripemd160, base58check: base58check };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>/* ============================================================================
+ *  UI — интерфейс «цифровой артиллерии»
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  const { Point } = window.nobleSecp256k1;
+  const H = window.TeraHash;
+  const $ = function (id) { return document.getElementById(id); };
+
+  const PUZZLE_ADDR = '1QKBaU6WAeycb3DbKbLBkX7vJiaS8r42Xo';
+  const NMOD = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
+  const S = {
+    bits: 20,
+    K: 4,
+    workers: [],
+    wstats: [],
+    wexhausted: [],
+    building: false,
+    tableReady: false,
+    buildProgress: 0,
+    firing: false,
+    shots: 0,
+    speed: 0,
+    aMin: null,
+    aStart: 0n,
+    aEnd: 0n,
+    total: 0n,
+    hit: null,
+    secret: null,
+    demo: false,
+    autoFire: false,
+    P: null,
+    volleyA: null,
+    hitFlash: 0,
+    mode: 'sector',
+    nLo: 0n,
+    nHi: 0n,
+    coverage: 0
+  };
+
+  /* ------------------------------------------------------------------ utils */
+  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function fmtBig(x) { return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function hx(x) { return '0x' + x.toString(16); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function log(msg) {
+    const d = new Date();
+    const line = '[' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()) + '] ' + msg;
+    const el = $('log');
+    el.textContent += (el.textContent ? '\n' : '') + line;
+    const lines = el.textContent.split('\n');
+    if (lines.length > 300) el.textContent = lines.slice(-300).join('\n');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setStatus(text, kind) {
+    const el = $('status');
+    el.textContent = text;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  /* ------------------------------------------------------------------- P */
+  function parseP() {
+    const raw = $('pubkey').value.replace(/\s+/g, '').toLowerCase();
+    if (!/^[0-9a-f]+$/.test(raw)) { log('P: ожидается hex-строка'); return null; }
+    try {
+      const pt = Point.fromHex(raw);
+      const a = pt.toAffine();
+      return { pt: pt, x: a.x, y: a.y, hex: raw };
+    } catch (e) {
+      log('P не является точкой secp256k1: ' + e.message);
+      return null;
+    }
+  }
+
+  function verifyP() {
+    const P = parseP();
+    if (!P) { $('verifyOut').textContent = '✗ некорректный ключ'; return null; }
+    const pub = P.pt.toBytes(true);
+    const h160 = H.ripemd160(H.sha256(pub));
+    const addr = H.base58check(0x00, h160);
+    const is140 = addr === PUZZLE_ADDR;
+    $('verifyOut').innerHTML =
+      '<span class="ok">✓ точка на кривой secp256k1</span><br>' +
+      'адрес: <b>' + addr + '</b>' + (is140 ? ' <span class="ok">· пазл #140 ✓</span>' : '');
+    log('P проверен · адрес ' + addr + (is140 ? ' · это пазл #140 ✓' : ''));
+    return P;
+  }
+
+  /* -------------------------------------------------------------- сектор */
+  function readRange() {
+    try {
+      const lo = BigInt('0x' + $('rangeLo').value.trim().replace(/^0x/i, ''));
+      const hi = BigInt('0x' + $('rangeHi').value.trim().replace(/^0x/i, ''));
+      return { lo: lo, hi: hi };
+    } catch (e) {
+      log('Диапазон: некорректный hex');
+      return null;
+    }
+  }
+
+  function sector(bits) {
+    const r = readRange();
+    if (!r) return null;
+    const M = 1n << BigInt(bits);
+    const aStart = r.lo / M;
+    const aEnd = r.hi / M;
+    if (aEnd < aStart) return null;
+    return { aStart: aStart, aEnd: aEnd, total: aEnd - aStart + 1n };
+  }
+
+  /* ------------------------------------------------------------- воркеры */
+  let blobUrl = null;
+  function workerUrl() {
+    if (!blobUrl) {
+      const src = $('lib').textContent + '\n' + $('core-src').textContent + '\n' + $('worker-src').textContent;
+      blobUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    }
+    return blobUrl;
+  }
+
+  function spawnWorker(i) {
+    const w = new Worker(workerUrl());
+    w.onmessage = function (ev) { onMsg(i, ev.data); };
+    w.onerror = function (e) { log('Ошибка воркера ' + i + ': ' + e.message); };
+    return w;
+  }
+
+  function terminateAll() {
+    for (const w of S.workers) { try { w.terminate(); } catch (e) {} }
+    S.workers = [];
+  }
+
+  let loadedCount = 0;
+
+  function build() {
+    if (S.building) return;
+    terminateAll();
+    S.bits = +$('wRange').value;
+    S.K = +$('threads').value;
+    const needMB = memMB(S.bits);
+    const totalMB = needMB * S.K;
+    if (totalMB > MAX_TOTAL_MB) {
+      S.tableReady = false;
+      setStatus('ЗАРЯД СЛИШКОМ БОЛЬШОЙ', 'warn');
+      log('База 2^' + S.bits + ' требует ~' + fmtNum(needMB) + ' МБ на поток × ' + S.K +
+          ' = ~' + fmtNum(totalMB) + ' МБ — браузер столько не потянет.');
+      log('В браузере разумный максимум: 2^25 при 4 потоках (~0.8 ГБ на поток) или 2^26 при 1 потоке (~1.5 ГБ).');
+      log('База 2^30 — это ~24 ГБ: нужна нативная/GPU-реализация, обычная вкладка не подойдёт.');
+      updateButtons();
+      return;
+    }
+    S.tableReady = false;
+    S.building = true;
+    S.buildProgress = 0;
+    S.hit = null;
+    S.demo = false;
+    S.secret = null;
+    S.firing = false;
+    S.shots = 0; S.speed = 0; S.aMin = null;
+    loadedCount = 0;
+
+    S.workers = [];
+    S.wstats = [];
+    S.wexhausted = [];
+    for (let i = 0; i < S.K; i++) {
+      S.workers.push(spawnWorker(i));
+      S.wstats.push({ shots: 0, speed: 0, a: null, rx: null });
+      S.wexhausted.push(false);
+    }
+    S.workers[0].postMessage({ cmd: 'build', bits: S.bits });
+    setStatus('СБОРКА ЗАРЯДА', 'warn');
+    log('Сборка заряда: M = 2^' + S.bits + ' = ' + fmtNum(Math.pow(2, S.bits)) +
+        ' точек · таблица ≈ ' + memMB(S.bits) + ' МБ × ' + S.K + ' поток(а/ов)');
+    updateButtons();
+  }
+  function memMB(bits) {
+    let cap = 1;
+    while (cap < Math.pow(2, bits) / 0.7) cap *= 2;
+    return Math.round(cap * 12 / 1048576);
+  }
+
+  const MAX_MEM_MB = 1700;        // на один поток
+  const MAX_TOTAL_MB = 3400;      // на всю вкладку (все потоки)
+
+  function onModeChange() {
+    S.mode = $('mode').value;
+    const isRnd = S.mode === 'random';
+    $('boxSector').hidden = isRnd;
+    $('boxRandom').hidden = !isRnd;
+    const sub = $('subTag');
+    if (sub) sub.textContent = 'пазл #140 · secp256k1 · ' +
+      (isRnd ? 'случайная дальность · k = n ± b' : 'BSGS · k = n·M + b');
+    if (S.firing) { log('Режим не меняется во время стрельбы'); $('mode').value = S.mode; }
+    log('Режим: ' + (isRnd ? 'случайная дальность n (R = P − n·G)' : 'сектор BSGS (R = P − n·M·G)'));
+  }
+
+  function onMsg(i, m) {
+    switch (m.type) {
+      case 'buildProgress':
+        S.buildProgress = m.done / m.total;
+        $('progressFill').style.width = (S.buildProgress * 100).toFixed(1) + '%';
+        $('progressText').textContent = (S.buildProgress * 100).toFixed(1) + '%';
+        break;
+
+      case 'tableBuilt': {
+        S.buildProgress = 1;
+        $('progressFill').style.width = '100%';
+        $('progressText').textContent = '100%';
+        const K = S.workers.length;
+        log('Заряд собран за ' + (m.ms / 1000).toFixed(2) + ' с · ' + fmtNum(m.count) + ' точек · ' + Math.round(m.memBytes / 1048576) + ' МБ');
+        if (K === 1) { finishBuild(m); break; }
+        for (let j = 1; j < K; j++) {
+          const lo = m.lo.slice(), hi = m.hi.slice(), val = m.val.slice();
+          S.workers[j].postMessage({ cmd: 'loadTable', bits: m.bits, lo: lo, hi: hi, val: val, count: m.count },
+            [lo.buffer, hi.buffer, val.buffer]);
+        }
+        break;
+      }
+
+      case 'tableLoaded':
+        loadedCount++;
+        if (loadedCount >= S.workers.length - 1) finishBuild(null);
+        break;
+
+      case 'stats':
+        S.wstats[i] = { shots: m.shots, speed: m.speed, a: m.a, rx: m.rx };
+        break;
+
+      case 'hit':
+        onHit(i, m);
+        break;
+
+      case 'exhausted':
+        S.wexhausted[i] = true;
+        if (S.wexhausted.every(Boolean)) {
+          S.firing = false;
+          setStatus('ДИАПАЗОН ИСЧЕРПАН', 'warn');
+          log('Сектор отработан полностью — ключ не найден. Расширьте диапазон.');
+          updateButtons();
+        }
+        break;
+
+      case 'volleyResult':
+        onVolley(m);
+        break;
+
+      case 'error':
+        log('Ошибка: ' + m.message);
+        break;
+    }
+  }
+
+  function finishBuild() {
+    S.building = false;
+    S.tableReady = true;
+    setStatus('БАТАРЕЯ ГОТОВА', 'ok');
+    log('Батарея готова: ' + S.workers.length + ' поток(а/ов), заряд M = 2^' + S.bits);
+    updateButtons();
+    if (S.autoFire) { S.autoFire = false; fire(); }
+  }
+
+  /* -------------------------------------------------------------- стрельба */
+  function fire() {
+    if (!S.tableReady) { log('Нет заряда — сначала «Развернуть батарею».'); return; }
+    if (S.firing) return;
+    const P = parseP();
+    if (!P) return;
+    S.P = P;
+    S.shots = 0; S.speed = 0; S.hit = null; S.firing = true; S.coverage = 0;
+    S.wexhausted = S.wexhausted.map(function () { return false; });
+    S.wstats = S.wstats.map(function () { return { shots: 0, speed: 0, a: null, rx: null }; });
+    const K = S.workers.length;
+
+    if (S.mode === 'random') {
+      let lo, hi;
+      try {
+        lo = BigInt('0x' + $('nLo').value.trim().replace(/^0x/i, ''));
+        hi = BigInt('0x' + $('nHi').value.trim().replace(/^0x/i, ''));
+      } catch (e) { log('n: некорректный hex'); S.firing = false; return; }
+      if (hi < lo) { log('n: «до» меньше «от»'); S.firing = false; return; }
+      S.nLo = lo; S.nHi = hi; S.total = 0n;
+      for (let i = 0; i < K; i++) {
+        S.workers[i].postMessage({
+          cmd: 'shootRandom', px: P.x.toString(16), py: P.y.toString(16), bits: S.bits,
+          nLo: lo.toString(16), nHi: hi.toString(16), batch: 64
+        });
+      }
+      setStatus('ОГОНЬ', 'hot');
+      log('ОГОНЬ · случайная дальность n ∈ [' + hx(lo).slice(0, 12) + '… , ' + hx(hi).slice(0, 12) + '…]' +
+          ' · база M = 2^' + S.bits + ' · потоков: ' + K);
+      updateButtons();
+      return;
+    }
+
+    const sec = sector(S.bits);
+    if (!sec) { log('Пустой сектор: диапазон меньше окна M.'); S.firing = false; return; }
+    S.aStart = sec.aStart; S.aEnd = sec.aEnd; S.total = sec.total;
+
+    const chunk = (sec.total + BigInt(K) - 1n) / BigInt(K);
+    for (let i = 0; i < K; i++) {
+      const s = sec.aStart + chunk * BigInt(i);
+      let e = s + chunk - 1n;
+      if (e > sec.aEnd) e = sec.aEnd;
+      if (s > sec.aEnd) continue;
+      S.workers[i].postMessage({
+        cmd: 'shoot', px: P.x.toString(16), py: P.y.toString(16), bits: S.bits,
+        aStart: s.toString(16), aEnd: e.toString(16)
+      });
+    }
+    setStatus('ОГОНЬ', 'hot');
+    log('ОГОНЬ · сектор n = ' + hx(sec.aStart).slice(0, 14) + '…' + hx(sec.aEnd).slice(-8) +
+        ' · выстрелов: 2^' + (sec.total.toString(2).length - 1) + ' (' + fmtBig(sec.total) + ')' +
+        ' · потоков: ' + K);
+    updateButtons();
+  }
+
+  function stop() {
+    for (const w of S.workers) w.postMessage({ cmd: 'stop' });
+    S.firing = false;
+    setStatus('ПАУЗА', '');
+    log('СТОП · выстрелов сделано: ' + fmtNum(S.shots));
+    updateButtons();
+  }
+
+  function single() {
+    if (!S.tableReady) { log('Нет заряда — сначала «Развернуть батарею».'); return; }
+    if (S.firing) { log('Идёт стрельба — сначала «СТОП».'); return; }
+    const P = parseP();
+    if (!P) return;
+    S.P = P;
+    if (S.mode === 'random') {
+      let lo, hi;
+      try {
+        lo = BigInt('0x' + $('nLo').value.trim().replace(/^0x/i, ''));
+        hi = BigInt('0x' + $('nHi').value.trim().replace(/^0x/i, ''));
+      } catch (e) { log('n: некорректный hex'); return; }
+      if (hi < lo) { log('n: «до» меньше «от»'); return; }
+      S.workers[0].postMessage({
+        cmd: 'volleyRandom', px: P.x.toString(16), py: P.y.toString(16), bits: S.bits,
+        nLo: lo.toString(16), nHi: hi.toString(16)
+      });
+      return;
+    }
+    const sec = sector(S.bits);
+    if (!sec) return;
+    if (S.volleyA === null || S.volleyA < sec.aStart || S.volleyA > sec.aEnd) S.volleyA = sec.aStart;
+    S.P = P;
+    S.workers[0].postMessage({
+      cmd: 'volley', px: P.x.toString(16), py: P.y.toString(16), bits: S.bits,
+      aStart: S.volleyA.toString(16), aEnd: S.volleyA.toString(16)
+    });
+    S.volleyA = S.volleyA + 1n;
+  }
+
+  function onVolley(m) {
+    const a = BigInt('0x' + m.a);
+    if (m.hit) {
+      onHit(0, { k: m.hit.k, b: m.hit.b, a: m.hit.a, x: m.hit.x, y: m.hit.y, shots: 1 });
+      return;
+    }
+    const body = $('answerBody');
+    body.className = 'answer-body miss';
+    body.innerHTML =
+      '<div class="ans-line"><span class="k">ВЫСТРЕЛ</span> <span class="v">n = ' + hx(a) + '</span></div>' +
+      '<div class="ans-line"><span class="k">точка прицела</span> <span class="v">' +
+        (S.mode === 'random' ? 'R = P − n·G' : 'R = P − n·M·G') + '</span></div>' +
+      '<div class="ans-line"><span class="k">x</span> <span class="v">' + (m.x ? '0x' + m.x : '∞') + '</span></div>' +
+      '<div class="ans-line"><span class="k">y</span> <span class="v">' + (m.y ? '0x' + m.y : '∞') + '</span></div>' +
+      '<div class="ans-line"><span class="k">результат</span> <span class="v warn">мимо — такой точки в заряде нет</span></div>';
+    $('answerTag').textContent = 'ПРОМАХ';
+    if (S.wstats[0]) S.wstats[0].a = m.a;
+    if (S.wstats[0]) S.wstats[0].rx = m.x || '';
+    updateTelemetry();
+  }
+
+  function onHit(i, m) {
+    S.firing = false;
+    for (const w of S.workers) { try { w.postMessage({ cmd: 'stop' }); } catch (e) {} }
+
+    const k = BigInt('0x' + m.k);
+    const b = BigInt('0x' + m.b);
+    const a = BigInt('0x' + m.a);
+    const x = BigInt('0x' + m.x);
+    const y = BigInt('0x' + m.y);
+
+    let ok = false;
+    try {
+      const q = Point.BASE.multiplyUnsafe(k % NMOD).toAffine();
+      ok = (q.x === S.P.x && q.y === S.P.y);
+    } catch (e) { ok = false; }
+
+    S.hit = { k: k, b: b, a: a, x: x, y: y, ok: ok };
+    S.hitFlash = performance.now();
+
+    const body = $('answerBody');
+    body.className = 'answer-body hit';
+    body.innerHTML =
+      '<div class="ans-line big"><span class="k">K</span> <span class="v">' + hx(k) + '</span></div>' +
+      '<div class="ans-line"><span class="k">dec</span> <span class="v small">' + fmtBig(k) + '</span></div>' +
+      '<div class="ans-line"><span class="k">n</span> <span class="v">' + hx(a) + '</span></div>' +
+      '<div class="ans-line"><span class="k">b</span> <span class="v">' + hx(b) + ' <span class="dim">(' + (S.mode === 'random' ? 'k = n + b' : 'k = n·M + b') + ')</span></span></div>' +
+      '<div class="ans-line"><span class="k">точка G, в которую попали</span></div>' +
+      '<div class="ans-line"><span class="k">x</span> <span class="v">' + hx(x) + '</span></div>' +
+      '<div class="ans-line"><span class="k">y</span> <span class="v">' + hx(y) + '</span></div>' +
+      '<div class="ans-line"><span class="k">проверка</span> <span class="v ' + (ok ? 'ok' : 'bad') + '">' +
+        (ok ? 'k·G = P ✓' : 'k·G ≠ P ✗') + '</span></div>' +
+      (S.demo && S.secret !== null
+        ? '<div class="ans-line"><span class="k">полигон</span> <span class="v ' + (k === S.secret ? 'ok' : 'bad') + '">' +
+          (k === S.secret ? 'совпал с загаданным ключом ✓' : 'не совпал ✗') + '</span></div>'
+        : '');
+    $('answerTag').textContent = ok ? 'ПОПАДАНИЕ' : 'ПРОВЕРКА НЕ ПРОШЛА';
+    setStatus('ПОПАДАНИЕ', 'hit');
+    log('🎯 ПОПАДАНИЕ · k = ' + hx(k) + ' · проверка k·G = P: ' + (ok ? '✓' : '✗'));
+    updateButtons();
+  }
+
+  /* ------------------------------------------------------------- полигон */
+  function demo() {
+    if (S.building || S.firing) return;
+    const bits = 16;
+    const lo = 1n << 33n;
+    const hi = (1n << 34n) - 1n;
+    const rnd = new Uint8Array(8);
+    crypto.getRandomValues(rnd);
+    let r = 0n;
+    for (let i = 0; i < rnd.length; i++) r = (r << 8n) | BigInt(rnd[i]);
+    const k = lo + (r % (hi - lo));
+    const Pt = Point.BASE.multiplyUnsafe(k);
+    const aff = Pt.toAffine();
+
+    $('pubkey').value = Pt.toHex(true);
+    $('rangeLo').value = lo.toString(16);
+    $('rangeHi').value = hi.toString(16);
+    $('nLo').value = lo.toString(16);
+    $('nHi').value = hi.toString(16);
+    $('wRange').value = String(bits);
+    onWChange();
+    $('verifyOut').textContent = '';
+
+    S.secret = k;
+    S.demo = true;
+    S.P = { x: aff.x, y: aff.y, hex: Pt.toHex(true) };
+    S.volleyA = null;
+    log('УЧЕБНЫЙ ПОЛИГОН · загадан ключ k ∈ [2^33, 2^34) · P = k·G опубликован в поле ключа');
+    S.autoFire = true;
+    build();
+    S.secret = k;
+    S.demo = true;
+  }
+
+  /* ------------------------------------------------------------- телеметрия */
+  function updateTelemetry() {
+    let shots = 0, speed = 0, aMin = null, rx = '';
+    for (let i = 0; i < S.wstats.length; i++) {
+      const w = S.wstats[i];
+      if (!w) continue;
+      shots += w.shots || 0;
+      speed += w.speed || 0;
+      if (w.a) {
+        const av = BigInt('0x' + w.a);
+        if (aMin === null || av < aMin) { aMin = av; rx = w.rx; }
+      }
+    }
+    S.shots = shots; S.speed = speed; S.aMin = aMin;
+
+    $('tShots').textContent = fmtNum(shots);
+    $('tSpeed').textContent = fmtNum(Math.round(speed)) + ' выстр/с';
+    $('tA').textContent = aMin === null ? '—' : hx(aMin);
+    $('tRx').textContent = rx ? ('0x' + rx).slice(0, 34) + '…' : '—';
+
+    if (S.mode === 'random') {
+      let lo = 0n, hi = 0n;
+      try {
+        lo = BigInt('0x' + $('nLo').value.trim().replace(/^0x/i, ''));
+        hi = BigInt('0x' + $('nHi').value.trim().replace(/^0x/i, ''));
+      } catch (e) { lo = 0n; hi = 0n; }
+      const span = hi > lo ? (hi - lo + 1n) : 0n;
+      if (span > 0n) {
+        const expBits = Math.round(S.bits + 1 - Math.log2(Number(span)));
+        $('tChance').textContent = '1 / 2^' + Math.abs(expBits);
+        const cov = (shots * 2 * Math.pow(2, S.bits)) / Number(span);
+        S.coverage = Math.min(1, cov);
+        $('tDone').textContent = cov === 0 ? '0' : cov.toExponential(2);
+        const need = Number(span) / (2 * Math.pow(2, S.bits));
+        $('tEta').textContent = speed > 0 ? fmtDur(need / speed) : '—';
+      }
+      $('tCharge').textContent = S.tableReady
+        ? ('база b·G: M = 2^' + S.bits + ' · ' + fmtNum(Math.pow(2, S.bits)) + ' точек')
+        : (S.building ? ('сборка ' + (S.buildProgress * 100).toFixed(0) + '%') : 'не собран');
+      return;
+    }
+
+    const sec = S.total > 0n ? { total: S.total } : sector(S.bits);
+    if (sec) {
+      const bitsTotal = sec.total.toString(2);
+      const isPow2 = /^1(0+)$/.test(bitsTotal);
+      $('tChance').textContent = isPow2 ? ('1 / 2^' + (bitsTotal.length - 1)) : ('1 / ' + fmtBig(sec.total));
+      const done = S.total > 0n ? (Number(shots) / Number(sec.total)) * 100 : 0;
+      $('tDone').textContent = done === 0 ? '0 %' : done.toExponential(2) + ' %';
+      if (speed > 0 && S.total > 0n) {
+        const remain = Number(S.total - BigInt(shots));
+        $('tEta').textContent = fmtDur(remain / speed);
+      } else {
+        $('tEta').textContent = '—';
+      }
+    }
+    $('tCharge').textContent = S.tableReady
+      ? ('M = 2^' + S.bits + ' · ' + fmtNum(Math.pow(2, S.bits)) + ' точек')
+      : (S.building ? ('сборка ' + (S.buildProgress * 100).toFixed(0) + '%') : 'не собран');
+  }
+
+  function fmtDur(sec) {
+    if (!isFinite(sec)) return '∞';
+    if (sec < 60) return sec.toFixed(1) + ' с';
+    if (sec < 3600) return (sec / 60).toFixed(1) + ' мин';
+    if (sec < 86400) return (sec / 3600).toFixed(1) + ' ч';
+    if (sec < 86400 * 365) return (sec / 86400).toFixed(1) + ' дн';
+    const y = sec / (86400 * 365.25);
+    if (y < 1e6) return y.toFixed(0) + ' лет';
+    return y.toExponential(2) + ' лет';
+  }
+
+  /* ------------------------------------------------------------------ canvas */
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  let CW = 800, CHh = 430;
+  let shells = [], lastShell = 0;
+
+  function resizeCanvas() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = cv.parentElement.getBoundingClientRect();
+    CW = Math.max(520, Math.floor(rect.width - 16));
+    cv.width = Math.floor(CW * dpr);
+    cv.height = Math.floor(CHh * dpr);
+    cv.style.width = CW + 'px';
+    cv.style.height = CHh + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const RING = { cx: 165, cy: 250, R: 108 };
+
+  function draw(ts) {
+    ctx.clearRect(0, 0, CW, CHh);
+
+    // фоновая сетка
+    ctx.strokeStyle = 'rgba(55,200,240,0.045)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < CW; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CHh); ctx.stroke(); }
+    for (let y = 0; y < CHh; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CW, y); ctx.stroke(); }
+
+    drawRing(ts);
+    drawField(ts);
+    drawShells(ts);
+    if (S.hit && S.hitFlash && ts - S.hitFlash < 2200) drawHit(ts);
+
+    requestAnimationFrame(draw);
+  }
+
+  function drawRing(ts) {
+    const cx = RING.cx, cy = RING.cy, R = RING.R;
+    ctx.textAlign = 'center';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillStyle = '#5f7286';
+    ctx.fillText('ПОЛЕ 1 · ЗАРЯД · b·G', cx, cy + R + 30);
+
+    const N = 240;
+    for (let i = 0; i < N; i++) {
+      const ang = -Math.PI / 2 + (i / N) * Math.PI * 2;
+      const on = S.tableReady || (i / N) < S.buildProgress;
+      const r1 = R - (on ? 13 : 7), r2 = R;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+      ctx.strokeStyle = on ? 'rgba(53,224,127,0.8)' : 'rgba(27,39,53,0.9)';
+      ctx.lineWidth = on ? 2 : 1;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 20, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(55,200,240,0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    if (S.firing) {
+      const a = S.aMin === null ? 0n : S.aMin;
+      const ang = -Math.PI / 2 + (Number(a % 997n) / 997) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * (R - 24), cy + Math.sin(ang) * (R - 24));
+      ctx.strokeStyle = 'rgba(255,176,32,0.8)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#c9d7e6';
+    ctx.font = 'bold 15px ui-monospace, monospace';
+    ctx.fillText('M = 2^' + S.bits, cx, cy - 2);
+    ctx.fillStyle = '#5f7286';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(fmtNum(Math.pow(2, S.bits)), cx, cy + 16);
+
+    // орудие P
+    const gy = cy - R - 52;
+    ctx.beginPath();
+    ctx.moveTo(cx, gy - 10);
+    ctx.lineTo(cx - 9, gy + 8);
+    ctx.lineTo(cx + 9, gy + 8);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,176,32,0.85)';
+    ctx.fill();
+    ctx.fillStyle = '#ffb020';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText('P', cx + 22, gy + 4);
+  }
+
+  function drawField(ts) {
+    const x0 = 320, y0 = 120;
+    const fw = Math.max(140, CW - x0 - 22);
+    const fh = 250;
+
+    ctx.textAlign = 'left';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillStyle = '#5f7286';
+    ctx.fillText(S.mode === 'random' ? 'ПОЛЕ 2 · СЛУЧАЙНАЯ ДАЛЬНОСТЬ n' : 'ПОЛЕ 2 · СЕКТОР КАНДИДАТОВ n', x0, y0 - 14);
+
+    ctx.strokeStyle = 'rgba(27,39,53,0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, y0, fw, fh);
+
+    const cols = Math.max(8, Math.floor(fw / 18));
+    const rows = 8;
+    const cw = fw / cols, chh = fh / rows;
+    let cur = -1;
+    if (S.firing && S.aMin !== null) cur = Number(S.aMin % BigInt(cols));
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const on = (c === cur);
+        ctx.fillStyle = on ? 'rgba(255,176,32,0.85)' : ((r * cols + c) % 7 === 0 ? 'rgba(55,200,240,0.10)' : 'rgba(55,200,240,0.04)');
+        ctx.fillRect(x0 + c * cw + 1, y0 + r * chh + 1, cw - 2, chh - 2);
+      }
+    }
+
+    // строка n
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillStyle = '#5f7286';
+    ctx.fillText('n =', x0, y0 + fh + 20);
+    ctx.fillStyle = '#ffb020';
+    ctx.fillText(S.aMin === null ? '—' : hx(S.aMin).slice(0, 30), x0 + 24, y0 + fh + 20);
+
+    // прогресс сектора
+    const bx = x0, by = y0 + fh + 34, bw = fw, bh = 6;
+    ctx.fillStyle = 'rgba(27,39,53,0.9)';
+    ctx.fillRect(bx, by, bw, bh);
+    let frac = 0;
+    if (S.mode === 'random') {
+      frac = Math.max(0, Math.min(1, S.coverage || 0));
+    } else if (S.total > 0n && S.aMin !== null) {
+      frac = Number(S.aMin - S.aStart) / Number(S.total);
+      if (!isFinite(frac) || frac < 0) frac = 0;
+      if (frac > 1) frac = 1;
+    }
+    ctx.fillStyle = 'rgba(53,224,127,0.9)';
+    ctx.fillRect(bx, by, Math.max(2, bw * frac), bh);
+    ctx.fillStyle = '#5f7286';
+    ctx.fillText((S.mode === 'random' ? 'покрытие: ' : 'пройдено сектора: ') + (frac === 0 || !isFinite(frac) ? '0' : frac.toExponential(2)) + '', bx, by + 20);
+  }
+
+  function spawnShell(ts) {
+    const cx = RING.cx, cy = RING.cy, R = RING.R;
+    const ang = Math.random() * Math.PI * 2;
+    shells.push({
+      t0: ts, dur: 420,
+      sx: cx, sy: cy - R - 40,
+      tx: cx + Math.cos(ang) * R, ty: cy + Math.sin(ang) * R
+    });
+  }
+
+  function drawShells(ts) {
+    if (S.firing && ts - lastShell > 110 && shells.length < 14) { lastShell = ts; spawnShell(ts); }
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const s = shells[i];
+      const p = (ts - s.t0) / s.dur;
+      if (p >= 1) { shells.splice(i, 1); continue; }
+      const mx = (s.sx + s.tx) / 2, my = Math.min(s.sy, s.ty) - 95;
+      const q = function (t) {
+        const u = 1 - t;
+        return { x: u * u * s.sx + 2 * u * t * mx + t * t * s.tx, y: u * u * s.sy + 2 * u * t * my + t * t * s.ty };
+      };
+      ctx.beginPath();
+      for (let k = 0; k <= 10; k++) {
+        const t = p - k * 0.025;
+        if (t < 0) break;
+        const pt = q(t);
+        if (k === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = 'rgba(255,176,32,0.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      const head = q(p);
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffb020';
+      ctx.fill();
+    }
+  }
+
+  function drawHit(ts) {
+    const cx = RING.cx, cy = RING.cy, R = RING.R;
+    const k = (ts - S.hitFlash) / 2200;
+    const b = S.hit.b;
+    const ang = -Math.PI / 2 + (Number(b % 240n) / 240) * Math.PI * 2;
+    const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R;
+    const rad = 8 + k * 60;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(53,224,127,' + (1 - k) + ')';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#35e07f';
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 14px ui-monospace, monospace';
+    ctx.fillStyle = 'rgba(53,224,127,' + (1 - k * 0.6) + ')';
+    ctx.fillText('ПОПАДАНИЕ', cx, cy - 46);
+  }
+
+  /* ------------------------------------------------------------------ кнопки */
+  function updateButtons() {
+    $('btnBuild').disabled = S.building || S.firing;
+    $('btnFire').disabled = !S.tableReady || S.firing;
+    $('btnStop').disabled = !S.firing;
+    $('btnSingle').disabled = !S.tableReady || S.firing;
+    $('btnDemo').disabled = S.building || S.firing;
+  }
+
+  function onWChange() {
+    const w = +$('wRange').value;
+    $('wVal').textContent = String(w);
+    const needMB = memMB(w);
+    const K = +$('threads').value || 1;
+    $('wHint').textContent = 'M = ' + fmtNum(Math.pow(2, w)) + ' точек · таблица ≈ ' + fmtNum(needMB) + ' МБ на поток' +
+      (K > 1 ? ' (× ' + K + ' = ' + fmtNum(needMB * K) + ' МБ)' : '') +
+      (needMB * K > MAX_TOTAL_MB ? ' — слишком много для вкладки браузера' : '');
+    if (S.tableReady && w !== S.bits) {
+      S.tableReady = false;
+      setStatus('ОКНО ИЗМЕНЕНО', 'warn');
+      log('Окно изменено на 2^' + w + ' — нужен новый заряд.');
+      updateButtons();
+    }
+  }
+
+  /* ------------------------------------------------------------------ init */
+  function init() {
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    $('btnVerify').addEventListener('click', function () { S.demo = false; verifyP(); });
+    $('btnBuild').addEventListener('click', build);
+    $('btnFire').addEventListener('click', fire);
+    $('btnStop').addEventListener('click', stop);
+    $('btnSingle').addEventListener('click', single);
+    $('btnDemo').addEventListener('click', demo);
+    $('wRange').addEventListener('input', onWChange);
+    $('threads').addEventListener('change', onWChange);
+    $('mode').addEventListener('change', onModeChange);
+
+    $('pubkey').value = $('pubkey').value.trim();
+    onWChange();
+
+    log('Библиотека secp256k1 (noble) загружена · ядро готово');
+    log('P: нажмите «Проверить P» — посчитаем адрес (hash160)');
+
+    setStatus('ОЖИДАНИЕ', '');
+    updateButtons();
+    setInterval(updateTelemetry, 100);
+    requestAnimationFrame(draw);
+    verifyP();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
