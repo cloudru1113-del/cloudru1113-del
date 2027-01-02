@@ -1,0 +1,2440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>secp256k1 · Калькулятор: публичный ключ − k·G</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111821; --panel2:#0d131b; --line:#1e2a38; --line2:#27364a;
+    --text:#e6edf3; --muted:#8b9aab; --accent:#3ddc97; --accent2:#59a8ff;
+    --warn:#f5a623; --err:#ff6b6b;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important} 
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(61,220,151,.10), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(89,168,255,.08), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:var(--sans); line-height:1.5;
+    min-height:100vh; padding:28px 20px 60px;
+  }
+  .wrap{max-width:1240px;margin:0 auto}
+  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,#3ddc97,#1f9c6b);display:grid;place-items:center;color:#04120c;font-weight:800;font-size:19px;font-family:var(--mono);box-shadow:0 6px 22px rgba(61,220,151,.25)}
+  h1{font-size:21px;margin:0;letter-spacing:.2px;font-weight:650}
+  .sub{color:var(--muted);font-size:13.5px;margin:0}
+  .pill{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.02)}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+  @media (max-width:1000px){ .grid{grid-template-columns:1fr} }
+
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 18px 40px -24px rgba(0,0,0,.8)}
+  .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0 0 14px;font-weight:600}
+  .panel h2 .n{color:var(--accent);font-family:var(--mono);margin-right:8px}
+
+  label.f{display:block;font-size:13px;color:#c3d0de;margin:0 0 7px;font-weight:550}
+  label.f .hint{color:var(--muted);font-weight:400}
+  .inp{
+    width:100%;background:#080d13;border:1px solid var(--line2);border-radius:11px;color:var(--text);
+    font-family:var(--mono);font-size:14px;padding:13px 14px;outline:none;transition:border-color .15s, box-shadow .15s;
+    word-break:break-all;
+  }
+  textarea.inp{resize:vertical;min-height:64px;line-height:1.45}
+  .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(61,220,151,.13)}
+  .inp.bad{border-color:var(--err);box-shadow:0 0 0 3px rgba(255,107,107,.12)}
+  .inp.good{border-color:#2a7a58}
+  .msg{font-size:12.5px;margin-top:7px;min-height:18px;color:var(--muted);font-family:var(--sans)}
+  .msg.ok{color:var(--accent)} .msg.err{color:var(--err)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+
+  button{
+    font-family:var(--sans);font-size:13.5px;font-weight:600;border-radius:10px;padding:11px 16px;cursor:pointer;
+    border:1px solid var(--line2);background:#131c27;color:var(--text);transition:transform .06s, background .15s, border-color .15s;
+  }
+  button:hover{background:#18232f;border-color:#33465d}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(180deg,#3ddc97,#25b57a);border-color:#2bb37c;color:#03130c;font-weight:750}
+  button.primary:hover{background:linear-gradient(180deg,#4ae5a2,#2bc084)}
+  button.ghost{background:transparent}
+  button.sm{padding:7px 11px;font-size:12px;border-radius:8px;font-family:var(--sans)}
+  button.icon{padding:7px 10px;font-family:var(--mono);font-size:13px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+
+  .kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--muted);background:#0b1119}
+
+  /* result */
+  .result{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:#080d13;padding:16px}
+  .result .lbl{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px}
+  .result .hex{font-family:var(--mono);font-size:clamp(15px,2.05vw,21px);letter-spacing:.3px;word-break:break-all;line-height:1.45;margin-top:10px;color:#eafff5}
+  .result .hex .p2{color:var(--accent)} .result .hex .p3{color:var(--accent2)}
+  .result .hex.inf{color:var(--warn);font-size:18px}
+  .result .placeholder{color:#4d5b6b;font-family:var(--mono);font-size:16px}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-family:var(--mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);background:#0c141d}
+  .tag.ok{color:var(--accent);border-color:#215c45;background:rgba(61,220,151,.07)}
+  .tag.warn{color:var(--warn);border-color:#5c4415;background:rgba(245,166,35,.07)}
+  .tag.err{color:var(--err);border-color:#5c2424;background:rgba(255,107,107,.07)}
+
+  dl.detail{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:16px 0 0;font-size:12.5px}
+  dl.detail dt{color:var(--muted);white-space:nowrap}
+  dl.detail dd{margin:0;font-family:var(--mono);word-break:break-all;color:#c8d6e5}
+
+  @media (max-width:560px){
+    dl.detail{grid-template-columns:1fr;gap:2px 0}
+    dl.detail dt{margin-top:9px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+    dl.detail dd{font-size:12.5px}
+  }
+  details.batch{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+  details.batch summary{cursor:pointer;color:var(--muted);font-size:12.5px;outline:none}
+  .batch-out{margin-top:12px;max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#080d13}
+  .brow{display:grid;grid-template-columns:minmax(64px,120px) minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #131d28;font-family:var(--mono);font-size:12px}
+  .brow:last-child{border-bottom:none}
+  .brow .bk{color:var(--muted);word-break:break-all}
+  .brow .br{word-break:break-all;color:#eafff5}
+  .brow.err .br{color:var(--err)}
+  .brow.inf .br{color:var(--warn)}
+  .brow button{padding:5px 8px;font-size:11px;border-radius:7px;font-family:var(--sans)}
+  @media (max-width:620px){
+    .brow{display:flex;flex-wrap:wrap;gap:6px 10px}
+    .brow .bk{flex:1 1 100%}
+    .brow .br{flex:1 1 100%}
+    .brow button{flex:0 0 auto}
+  }
+  details.params{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+  details.params summary{cursor:pointer;color:var(--muted);font-size:12.5px;outline:none}
+  details.params .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:10px;font-family:var(--mono);font-size:11.5px;color:#a9b8c8}
+  details.params .kv span:first-child{color:#6d7d8f}
+  details.params .kv span:last-child{word-break:break-all}
+
+  /* memory */
+  .mem-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .mem-head h2{margin:0}
+  .badge{font-family:var(--mono);font-size:11.5px;color:var(--accent);border:1px solid #215c45;background:rgba(61,220,151,.08);border-radius:999px;padding:2px 9px}
+  .mem-list{display:flex;flex-direction:column;gap:10px;max-height:640px;overflow:auto;padding-right:4px}
+  .mem-list::-webkit-scrollbar{width:8px} .mem-list::-webkit-scrollbar-thumb{background:#1e2a38;border-radius:8px}
+  .mem-empty{color:#5a6a7c;font-size:13px;border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center}
+  .card{border:1px solid var(--line);border-radius:12px;background:#0a1017;padding:12px}
+  .card .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .card .idx{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .card .time{font-family:var(--mono);font-size:11px;color:#5f7082}
+  .card .line{font-family:var(--mono);font-size:12px;color:#9fb0c2;word-break:break-all;margin:3px 0}
+  .card .line b{color:#6d7d8f;font-weight:500}
+  .card .res{font-family:var(--mono);font-size:13px;color:#eafff5;word-break:break-all;margin:6px 0 10px;padding:8px 10px;background:#080d13;border:1px solid #16202c;border-radius:8px}
+  .card .res.inf{color:var(--warn)}
+  .card .acts{display:flex;gap:7px;flex-wrap:wrap}
+
+  footer.foot{margin-top:26px;color:#5f7082;font-size:12px;text-align:center}
+  footer.foot code{font-family:var(--mono);color:#8b9aab}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#12202c;border:1px solid #2a7a58;color:#d8ffe9;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s, transform .18s;z-index:50}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---- панель базы ключей ---- */
+  #dbPanel{margin-top:20px}
+  .dbgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+  @media (max-width:900px){ .dbgrid{grid-template-columns:1fr} }
+  select.inp{cursor:pointer}
+  .bar{height:9px;border-radius:999px;background:#0a1017;border:1px solid var(--line);margin-top:14px;overflow:hidden}
+  .bar-fill{height:100%;width:0;background:linear-gradient(90deg,#25b57a,#3ddc97);transition:width .12s linear}
+  .dbresult{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#080d13;padding:14px 16px}
+  .dbresult.ok{border-color:#215c45}
+  .dbresult.no{border-color:#4a3a1a}
+  .dbresult .lbl{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .dbresult .big{font-family:var(--mono);font-size:17px;word-break:break-all;margin:6px 0;color:#eafff5}
+  .dbresult .sm{font-family:var(--mono);font-size:12.5px;color:#9fb0c2;word-break:break-all;margin:4px 0}
+  .dbresult .ok{color:var(--accent)} .dbresult .warn{color:var(--warn)} .dbresult .err{color:var(--err)}
+  .dbhint{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.45}
+  .dbhint b{color:#c3d0de;font-weight:600}
+  .brow .bdb{grid-column:1 / -1;color:#3ddc97;font-family:var(--sans);font-size:11.5px}
+  .brow.hit .br{color:#3ddc97}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">G</div>
+      <div>
+        <h1>Калькулятор публичного ключа · вычитание кратного G</h1>
+        <p class="sub">secp256k1 &nbsp;·&nbsp; сжатые ключи &nbsp;·&nbsp; точная арифметика BigInt, всё считается локально в браузере</p>
+      </div>
+    </div>
+    <span class="pill">y² = x³ + 7 mod p</span>
+    <span class="pill">P − k·G</span>
+  </header>
+
+  <div class="grid">
+
+    <!-- ============ КАЛЬКУЛЯТОР ============ -->
+    <section class="panel" aria-label="Калькулятор">
+      <h2><span class="n">01</span>Вычисление</h2>
+
+      <label class="f" for="pub">Публичный ключ биткоина <span class="hint">— сжатый формат, 33 байта / 66 hex-символов, префикс 02 или 03</span></label>
+      <textarea id="pub" class="inp" spellcheck="false" autocomplete="off" autocapitalize="off"
+        placeholder="0279BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798"></textarea>
+      <div class="msg" id="pubMsg">Вставьте ключ — проверка формата и принадлежности кривой выполнится сразу.</div>
+
+      <div style="margin-top:16px">
+        <label class="f" for="k">Значение вычитания G <span class="hint">— множитель k, вычитаем k·G: результат = P − k·G</span></label>
+        <input id="k" class="inp" type="text" inputmode="text" spellcheck="false" autocomplete="off" placeholder="1">
+        <div class="msg" id="kMsg">Целое число: десятичное (12345) или hex (0x1A2B). Можно отрицательное — тогда k·G прибавится.</div>
+      </div>
+
+      <div class="row">
+        <button class="primary" id="calcBtn" type="button">Вычесть k·G</button>
+        <button class="ghost" id="clearBtn" type="button">Очистить поля</button>
+        <button class="ghost" id="exampleBtn" type="button">Пример: 2G − 1·G</button>
+        <span style="margin-left:auto;font-size:12px;color:var(--muted)"><span class="kbd">Enter</span> — вычислить</span>
+      </div>
+
+      <div class="result" id="resultBox" aria-live="polite">
+        <div class="lbl">
+          <span>Результат · сжатый публичный ключ</span>
+          <span id="resTag"></span>
+        </div>
+        <div class="hex" id="resHex"><span class="placeholder">—  результат появится здесь  —</span></div>
+        <div class="row" style="margin-top:12px" id="resActions" hidden>
+          <button class="sm" id="copyRes" type="button">Копировать результат</button>
+          <button class="sm" id="copyAll" type="button">Копировать все данные</button>
+        </div>
+
+        <dl class="detail" id="detail" hidden>
+          <dt>Проверка</dt><dd id="dVerify">—</dd>
+          <dt>k (mod n)</dt><dd id="dK">—</dd>
+          <dt>k·G (сжатый)</dt><dd id="dKG">—</dd>
+          <dt>Результат (несжатый)</dt><dd id="dUnc">—</dd>
+          <dt>x</dt><dd id="dX">—</dd>
+          <dt>y</dt><dd id="dY">—</dd>
+          <dt>Время счёта</dt><dd id="dMs">—</dd>
+        </dl>
+      </div>
+
+      <div class="msg" id="resDb"></div>
+
+      <details class="batch" id="batchBox">
+        <summary>Пакетный режим: несколько значений k за один раз</summary>
+        <label class="f" for="kList" style="margin-top:12px">Значения k <span class="hint">— по одному в строке; можно через запятую или точку с запятой</span></label>
+        <textarea id="kList" class="inp" spellcheck="false" autocomplete="off" placeholder="1&#10;2&#10;0x1A2B"></textarea>
+        <div class="row">
+          <button class="sm" id="batchBtn" type="button">Вычесть все k</button>
+          <button class="sm ghost" id="batchCopy" type="button">Копировать таблицу</button>
+          <span class="msg" id="batchMsg" style="margin:0 0 0 auto"></span>
+        </div>
+        <div class="batch-out" id="batchOut" hidden></div>
+      </details>
+
+      <details class="params">
+        <summary>Параметры кривой secp256k1</summary>
+        <div class="kv">
+          <span>p</span><span>FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F</span>
+          <span>n</span><span>FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141</span>
+          <span>Gx</span><span>79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798</span>
+          <span>Gy</span><span>483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8</span>
+          <span>a / b</span><span>0 / 7</span>
+          <span>сжатие</span><span>02 ‖ x, если y чётный; 03 ‖ x, если y нечётный</span>
+          <span>разжатие</span><span>y = (x³ + 7)^((p+1)/4) mod p, выбор чётности по префиксу</span>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ ПАМЯТЬ ============ -->
+    <aside class="panel" aria-label="Память">
+      <div class="mem-head">
+        <h2><span class="n">02</span>Память</h2>
+        <span class="badge" id="memCount">0</span>
+      </div>
+
+      <div class="mem-list" id="memList">
+        <div class="mem-empty">Пока пусто. Каждое вычисление автоматически сохраняется сюда: ключ, k и результат.</div>
+      </div>
+
+      <div class="row">
+        <button class="sm" id="memExport" type="button">Скачать память (.txt)</button>
+        <button class="sm ghost" id="memClear" type="button">Очистить память</button>
+      </div>
+      <div class="msg" style="margin-top:10px">Память живёт до перезагрузки страницы — выгрузите её в файл, если нужно сохранить.</div>
+    </aside>
+
+  </div>
+
+  <section class="panel" id="dbPanel" aria-label="База ключей">
+    <h2><span class="n">03</span>База ключей k·G — каждый 2-й ключ, префикс 1/4 x (64 бита)</h2>
+    <p class="sub" style="margin:-6px 0 18px">Строит базу публичных ключей для k = 1 … 2^xx или для своего диапазона «k от / k до», до 2^31 ключей. В базу попадает <b>каждый второй ключ</b> (только чётные m), и у него хранится не 32-битный отпечаток, а <b>1/4 x — старшие 64 бита</b> (8 байт; 256 / 4 = 64 бита). Запись — 12 байт: 4 байта на k и 8 байт на поле префикса. Записей вдвое меньше, чем ключей в диапазоне, поэтому на один ключ приходится всего 6 байт (против 8 байт у прежней базы), а отбор по префиксу точнее в 2^32 раза. Поиск: точка-кандидат Q проверяется в <b>трёх узлах</b> — Q, Q+G и Q−G (соседние ключи отличаются ровно на ±G), и каждый узел ещё и в зеркале (тот же x, y со знаком минус). Сверху — <b>фильтр Блума</b> (10 бит на запись): «нет» отвечает за доли микросекунды, а совпадения префикса подтверждаются через m·G.</p>
+
+    <div class="dbgrid">
+      <div>
+        <label class="f" for="dbSize">Размер базы</label>
+        <select id="dbSize" class="inp"></select>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:1 1 140px;min-width:0">
+            <label class="f" for="dbFrom" style="margin-top:0">k от</label>
+            <input id="dbFrom" class="inp" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="1">
+          </div>
+          <div style="flex:1 1 140px;min-width:0">
+            <label class="f" for="dbTo" style="margin-top:0">k до</label>
+            <input id="dbTo" class="inp" type="text" inputmode="numeric" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+        <div class="msg" id="dbRange">Диапазон: k = 1 … 16 777 216 (по размеру базы); в базу пойдут только чётные ключи. Можно ввести свои значения.</div>
+        <div class="msg" id="dbEst"></div>
+        <div class="row">
+          <button class="primary" id="dbBuild" type="button">Построить базу</button>
+          <button class="ghost" id="dbStop" type="button" disabled>Остановить</button>
+        </div>
+        <div class="bar"><div class="bar-fill" id="dbBar"></div></div>
+        <div class="msg" id="dbStatus">База не построена.</div>
+        <div class="msg" id="dbMem"></div>
+
+        <label class="f" style="margin-top:16px">Локальный файл базы</label>
+        <div class="dbhint">Базу можно сохранить в файл и потом загрузить без пересборки — поиск идёт по ней же. Файл SKDB v5: заголовок 96 байт (в нём записано, что запись 12 байт, префикс 64 бита, шаг 2), затем n записей по 12 байт и биты фильтра Блума. Поиск по файлу: фильтр в ОЗУ → блочный двоичный поиск по 6-КБ блокам → проверка m·G. Файл читается с диска по частям, поэтому может быть больше ОЗУ. Файлы старых версий (v1–v4: «8 байт на ключ» и «16 байт, префикс 88 бит») эта сборка не читает — базу нужно пересобрать.</div>
+        <div class="row">
+          <button class="sm" id="dbSave" type="button" disabled>Сохранить базу в файл</button>
+          <button class="sm ghost" id="dbLoadBtn" type="button">Загрузить базу из файла</button>
+        </div>
+        <input type="file" id="dbFile" accept=".skdb,.bin,application/octet-stream" hidden>
+        <div class="msg" id="dbFileMsg"></div>
+      </div>
+
+      <div>
+        <label class="f">Проверка результата</label>
+        <div class="dbhint">Сверяется <b>результат вычисления P − k·G</b> из раздела 01 — отдельно вводить ключ не нужно. Нажмите там «Вычесть k·G», и ответ появится сразу в обоих разделах. Поиск проверяет три узла: Q, Q+G, Q−G (и зеркало каждого). Если узел со сдвигом s ∈ {0, +1, −1} совпал с записью m, то полный ключ <b>k = (введённое k) + m − s</b>; если совпало зеркало (−m·G), то <b>k = (введённое k) − m − s</b>.</div>
+        <div class="row">
+          <button class="primary" id="dbCheck" type="button">Проверить результат в базе</button>
+        </div>
+        <div id="dbResult" class="dbresult" hidden></div>
+        <label class="f" style="margin-top:18px">Сканирование с шагом «покрытие − 2»</label>
+        <div class="dbhint">Кроме текущей точки P − k·G проверяются сдвинутые точки: k + S, k − S, k + 2S, k − 2S, … где S = покрытие − 2 = 2·записей − 1 (например, база 1…2000 → 1000 записей, покрытие 2001 ключ, шаг 1999). Для каждой точки проверяются три узла (Q, Q+G, Q−G) и зеркало каждого. При попадании выводится полный ключ.</div>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:1 1 140px;min-width:0">
+            <label class="f" for="dbScanCount" style="margin-top:0">Число проверок</label>
+            <input id="dbScanCount" class="inp" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" value="1500">
+          </div>
+          <div style="flex:1 1 140px;min-width:0">
+            <label class="f" for="dbScanStep" style="margin-top:0">Шаг = 2·записей − 1</label>
+            <input id="dbScanStep" class="inp" type="text" readonly value="—">
+          </div>
+        </div>
+        <div class="row">
+          <button class="sm" id="dbScanBtn" type="button">Сканировать сейчас</button>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-left:4px">
+            <input type="checkbox" id="dbScanAuto" checked> автоматически после «Вычесть k·G»
+          </label>
+        </div>
+        <div class="msg" id="dbScanMsg"></div>
+        <div id="dbScanResult" class="dbresult" hidden></div>
+      </div>
+    </div>
+  </section>
+  <footer class="foot">
+    Расчёты выполняются целиком в вашем браузере: <code>BigInt</code>, точная целочисленная арифметика по модулю p, без округлений и без отправки данных наружу.
+  </footer>
+</div>
+
+<div class="toast" id="toast">Скопировано</div>
+
+<script id="corejs">
+/* ================================================================
+   secp256k1 core v2 — точная арифметика на BigInt
+   - якобиановы координаты
+   - оконный метод (w = 4) с предвычисленной таблицей кратных G
+   - полная проверка результата: (P - kG) + kG == P
+   ================================================================ */
+(function (root) {
+  'use strict';
+
+  var P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+  var N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+  var GX = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
+  var GY = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
+
+  function mod(a, m) { var r = a % m; return r >= 0n ? r : r + m; }
+
+  function modPow(base, exp, m) {
+    var result = 1n; base = mod(base, m);
+    while (exp > 0n) {
+      if (exp & 1n) result = (result * base) % m;
+      base = (base * base) % m;
+      exp >>= 1n;
+    }
+    return result;
+  }
+
+  function invP(a) { return modPow(a, P - 2n, P); }
+
+  function onCurve(x, y) {
+    if (x < 0n || x >= P || y < 0n || y >= P) return false;
+    return mod(y * y, P) === mod(x * x * x + 7n, P);
+  }
+
+  /* ---------------- якобиановы координаты ---------------- */
+  var INF = { X: 0n, Y: 1n, Z: 0n, inf: true };
+
+  function jacDouble(pt) {
+    if (pt.inf) return INF;
+    var X = pt.X, Y = pt.Y, Z = pt.Z;
+    if (Y === 0n) return INF;
+    var Y2 = mod(Y * Y, P);
+    var S = mod(4n * X * Y2, P);
+    var M = mod(3n * X * X, P);
+    var X3 = mod(M * M - 2n * S, P);
+    var Y3 = mod(M * (S - X3) - 8n * Y2 * Y2, P);
+    var Z3 = mod(2n * Y * Z, P);
+    return { X: X3, Y: Y3, Z: Z3, inf: false };
+  }
+
+  /* сложение: якобиан + аффинная точка (x2, y2) */
+  function jacAddAffine(pt, x2, y2) {
+    if (pt.inf) return { X: x2, Y: y2, Z: 1n, inf: false };
+    var X1 = pt.X, Y1 = pt.Y, Z1 = pt.Z;
+    var Z1Z1 = mod(Z1 * Z1, P);
+    var U2 = mod(x2 * Z1Z1, P);
+    var S2 = mod(y2 * Z1 * Z1Z1, P);
+    var H = mod(U2 - X1, P);
+    var r = mod(2n * (S2 - Y1), P);
+    if (H === 0n) { return r === 0n ? jacDouble(pt) : INF; }
+    var HH = mod(H * H, P);
+    var I = mod(4n * HH, P);
+    var J = mod(H * I, P);
+    var V = mod(X1 * I, P);
+    var X3 = mod(r * r - J - 2n * V, P);
+    var Y3 = mod(r * (V - X3) - 2n * Y1 * J, P);
+    var Z3 = mod((Z1 + H) * (Z1 + H) - Z1Z1 - HH, P);
+    return { X: X3, Y: Y3, Z: Z3, inf: false };
+  }
+
+  function jacAdd(pt, q) {
+    if (pt.inf) return q;
+    if (q.inf) return pt;
+    var X1 = pt.X, Y1 = pt.Y, Z1 = pt.Z;
+    var X2 = q.X, Y2 = q.Y, Z2 = q.Z;
+    var Z1Z1 = mod(Z1 * Z1, P), Z2Z2 = mod(Z2 * Z2, P);
+    var U1 = mod(X1 * Z2Z2, P), U2 = mod(X2 * Z1Z1, P);
+    var S1 = mod(Y1 * Z2 * Z2Z2, P), S2 = mod(Y2 * Z1 * Z1Z1, P);
+    var H = mod(U2 - U1, P), r = mod(2n * (S2 - S1), P);
+    if (H === 0n) { return r === 0n ? jacDouble(pt) : INF; }
+    var HH = mod(H * H, P), I = mod(4n * HH, P), J = mod(H * I, P), V = mod(U1 * I, P);
+    var X3 = mod(r * r - J - 2n * V, P);
+    var Y3 = mod(r * (V - X3) - 2n * S1 * J, P);
+    var Z3 = mod((Z1 + Z2) * (Z1 + Z2) - Z1Z1 - Z2Z2 - HH, P);
+    return { X: X3, Y: Y3, Z: Z3, inf: false };
+  }
+
+  function jacToAffine(pt) {
+    if (!pt || pt.inf || pt.Z === 0n) return null;
+    var zi = invP(pt.Z);
+    var zi2 = mod(zi * zi, P);
+    var zi3 = mod(zi2 * zi, P);
+    return { x: mod(pt.X * zi2, P), y: mod(pt.Y * zi3, P) };
+  }
+
+  /* ---------------- аффинные операции ---------------- */
+  function pointAdd(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    var dx = mod(b.x - a.x, P);
+    if (dx === 0n) {
+      if (mod(a.y + b.y, P) === 0n) return null;
+      var l2 = mod(3n * a.x * a.x * invP(mod(2n * a.y, P)), P);
+      var x2 = mod(l2 * l2 - 2n * a.x, P);
+      return { x: x2, y: mod(l2 * (a.x - x2) - a.y, P) };
+    }
+    var lam = mod((b.y - a.y) * invP(dx), P);
+    var x3 = mod(lam * lam - a.x - b.x, P);
+    return { x: x3, y: mod(lam * (a.x - x3) - a.y, P) };
+  }
+
+  function pointNeg(a) { return a ? { x: a.x, y: mod(-a.y, P) } : null; }
+
+  /* ---------------- предвычисленная таблица j*G, j = 1..15 ---------------- */
+  var WINDOW = 4;
+  var TABLE = null;
+
+  function buildTable() {
+    var t = new Array(15);
+    var cur = { x: GX, y: GY };
+    for (var j = 0; j < 15; j++) {
+      t[j] = cur;
+      cur = pointAdd(cur, { x: GX, y: GY });
+    }
+    return t;
+  }
+
+  function getTable() {
+    if (!TABLE) TABLE = buildTable();
+    return TABLE;
+  }
+
+  /* k*G: оконный метод w=4, 64 окна, 256 удвоений + до 64 сложений */
+  function scalarMulG_jac(k) {
+    k = mod(k, N);
+    if (k === 0n) return INF;
+    var table = getTable();
+    var hex = k.toString(16);
+    var R = INF;
+    for (var i = 0; i < hex.length; i++) {
+      var nib = parseInt(hex.charAt(i), 16);   // одна тетрада = 4 бита
+      if (!R.inf) { R = jacDouble(R); R = jacDouble(R); R = jacDouble(R); R = jacDouble(R); }
+      if (nib !== 0) {
+        var pt = table[nib - 1];
+        R = jacAddAffine(R, pt.x, pt.y);
+      }
+    }
+    return R;
+  }
+
+  function scalarMulG(k) { return jacToAffine(scalarMulG_jac(k)); }
+
+  /* ---------------- сжатие / разжатие ---------------- */
+  function toHex32(v) { return v.toString(16).padStart(64, '0'); }
+
+  function compressPoint(pt) {
+    if (!pt) return null;
+    return ((pt.y & 1n) === 0n ? '02' : '03') + toHex32(pt.x);
+  }
+
+  function normalizeHex(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, '').replace(/^0[xX]/, '');
+  }
+
+  function uncompressPoint(hex) {
+    if (typeof hex !== 'string') throw new Error('Публичный ключ должен быть строкой.');
+    var h = normalizeHex(hex);
+    if (h.length !== 66) {
+      throw new Error('Сжатый публичный ключ — ровно 66 hex-символов (33 байта). Сейчас: ' + h.length + '.');
+    }
+    if (!/^[0-9a-fA-F]{66}$/.test(h)) {
+      throw new Error('Публичный ключ содержит недопустимые символы (нужны только 0–9, a–f).');
+    }
+    var prefix = h.slice(0, 2).toLowerCase();
+    if (prefix !== '02' && prefix !== '03') {
+      throw new Error('Префикс сжатого ключа должен быть 02 или 03. Получено: ' + prefix + '.');
+    }
+    var x = BigInt('0x' + h.slice(2));
+    if (x >= P) throw new Error('Координата x выходит за пределы поля (x ≥ p) — такой точки не существует.');
+    var rhs = mod(x * x * x + 7n, P);
+    var y = modPow(rhs, (P + 1n) / 4n, P);
+    if (mod(y * y, P) !== rhs) {
+      throw new Error('Для этого x на кривой secp256k1 нет точки — ключ некорректен.');
+    }
+    if (((y & 1n) === 1n) !== (prefix === '03')) y = mod(-y, P);
+    return { x: x, y: y };
+  }
+
+  /* ---------------- разбор скаляров ---------------- */
+  function parseScalar(str) {
+    if (typeof str !== 'string') throw new Error('Значение вычитания должно быть строкой.');
+    var s = str.trim().replace(/[\s_]/g, '');
+    if (s === '') throw new Error('Введите значение, кратное G (например, 1 или 0x1).');
+    var neg = false;
+    if (s[0] === '-') { neg = true; s = s.slice(1); }
+    else if (s[0] === '+') { s = s.slice(1); }
+    if (s === '') throw new Error('Некорректное значение вычитания.');
+    var v;
+    if (/^0[xX][0-9a-fA-F]+$/.test(s)) v = BigInt('0x' + s.slice(2));
+    else if (/^[0-9]+$/.test(s)) v = BigInt(s);
+    else if (/^[0-9a-fA-F]+$/.test(s) && /[a-fA-F]/.test(s)) v = BigInt('0x' + s);
+    else throw new Error('Не удалось разобрать значение. Используйте целое число (12345) или hex (0x1A2B).');
+    if (v > N * 1000000n) throw new Error('Значение слишком велико.');
+    var reduced = mod(v, N);
+    return {
+      raw: neg ? -v : v,
+      reduced: neg ? mod(-reduced, N) : reduced,
+      negative: neg,
+      reducedFlag: v >= N
+    };
+  }
+
+  function splitScalarList(text) {
+    return String(text == null ? '' : text)
+      .split(/[\n,;]+/)
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s !== ''; });
+  }
+
+  /* ---------------- главная операция: P - k*G ---------------- */
+  function now() {
+    return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  }
+
+  function subtractMultipleG(pubHex, scalarStr) {
+    var t0 = now();
+    var pub = uncompressPoint(pubHex);
+    var sc = parseScalar(scalarStr);
+    var k = sc.reduced;
+    var kG = k === 0n ? null : scalarMulG(k);
+    var resultPoint = (k === 0n) ? pub : pointAdd(pub, pointNeg(kG));
+    var t1 = now();
+
+    var verified = null;
+    if (resultPoint) {
+      var back = pointAdd(resultPoint, kG);
+      verified = !!back && back.x === pub.x && back.y === pub.y;
+    }
+
+    return {
+      inputPub: compressPoint(pub),
+      inputPoint: pub,
+      scalar: sc,
+      k: k,
+      kG: kG,
+      kGCompressed: kG ? compressPoint(kG) : null,
+      result: resultPoint,
+      resultCompressed: resultPoint ? compressPoint(resultPoint) : null,
+      resultUncompressed: resultPoint ? ('04' + toHex32(resultPoint.x) + toHex32(resultPoint.y)) : null,
+      isInfinity: resultPoint === null,
+      verified: verified,
+      ms: t1 - t0
+    };
+  }
+
+  /* пакетный режим: несколько k для одного ключа */
+  function batchSubtract(pubHex, text) {
+    var list = splitScalarList(text);
+    var pub = uncompressPoint(pubHex);
+    var t0 = now();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var item = { input: list[i], error: null, resultCompressed: null, isInfinity: false, k: null, verified: null };
+      try {
+        var sc = parseScalar(list[i]);
+        var k = sc.reduced;
+        var kG = k === 0n ? null : scalarMulG(k);
+        var res = (k === 0n) ? pub : pointAdd(pub, pointNeg(kG));
+        item.k = k;
+        item.resultCompressed = res ? compressPoint(res) : null;
+        item.isInfinity = res === null;
+        if (res) {
+          var back = pointAdd(res, kG);
+          item.verified = !!back && back.x === pub.x && back.y === pub.y;
+        }
+      } catch (e) {
+        item.error = e.message;
+      }
+      out.push(item);
+    }
+    var t1 = now();
+    return { items: out, ms: t1 - t0, total: list.length };
+  }
+
+  /* k*G по строке (для отдельной справки/проверки) */
+  function scalarToPoint(scalarStr) {
+    var sc = parseScalar(scalarStr);
+    var pt = scalarMulG(sc.reduced);
+    return { scalar: sc, point: pt, compressed: pt ? compressPoint(pt) : null, uncompressed: pt ? ('04' + toHex32(pt.x) + toHex32(pt.y)) : null };
+  }
+
+  /* проверка: действительно ли pub == k*G */
+  function verifyKey(pubHex, scalarStr) {
+    var pub = uncompressPoint(pubHex);
+    var sc = parseScalar(scalarStr);
+    var pt = scalarMulG(sc.reduced);
+    var ok = !!pt && pt.x === pub.x && pt.y === pub.y;
+    return { ok: ok, k: sc.reduced, expected: pt ? compressPoint(pt) : null };
+  }
+
+  var api = {
+    P: P, N: N, GX: GX, GY: GY, WINDOW: WINDOW,
+    mod: mod, modPow: modPow, invP: invP, onCurve: onCurve,
+    jacDouble: jacDouble, jacAddAffine: jacAddAffine, jacAdd: jacAdd, jacToAffine: jacToAffine,
+    pointAdd: pointAdd, pointNeg: pointNeg,
+    scalarMulG: scalarMulG, scalarMulG_jac: scalarMulG_jac,
+    toHex32: toHex32, compressPoint: compressPoint, uncompressPoint: uncompressPoint,
+    normalizeHex: normalizeHex, parseScalar: parseScalar, splitScalarList: splitScalarList,
+    subtractMultipleG: subtractMultipleG, batchSubtract: batchSubtract,
+    scalarToPoint: scalarToPoint, verifyKey: verifyKey
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.Secp256k1 = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script id="dbjs">
+/* secp256k1_db_step2.js — база «каждый 2-й ключ» (шаг 2), префикс 1/4 x = 64 бита
+   Запись 12 байт: [u32 k][u32 lo][u32 hi] — старшие 64 бита x (1/4 от 256)
+   - хранятся только ЧЁТНЫЕ k, поэтому записей вдвое меньше, чем ключей в диапазоне
+   - префикс = старшие 64 бита x (256 / 4 = 64 бита = 8 байт)
+   - поиск: узел-кандидат Q проверяется в трёх узлах Q, Q+G, Q-G и в зеркале (тот же x, -y)
+   - файл SKDB v5: заголовок 96 байт + n*12 байт записей + биты фильтра Блума
+   Точность: каждый кандидат проверяется через m*G. */
+(function (root) {
+  'use strict';
+  var S = root.Secp256k1 || (typeof require !== 'undefined' ? require('./core.js') : null);
+
+  var REC = 12;                      // байт на запись
+  var STEP = 2;                      // каждый 2-й ключ
+  var PFX_BITS = 64;                 // 1/4 от 256 бит
+  var PFX_SHIFT = 192n;              // 256 - 64
+  var BLOOM_BITS_PER_KEY = 10;
+  var BLOOM_HASHES = 7;
+  var BLOCK_ENTRIES = 512;           // 512 x 12 = 6 КБ блок чтения файла
+  var HDR = 96;
+  var VERSION = 5;
+
+  function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+
+  /* ---------- префикс 1/4 x: 64 старших бита (2 слова) ---------- */
+  var _w = [0, 0];
+  function prefixWords(x, out) {
+    var v = x >> PFX_SHIFT;
+    out = out || [0, 0];
+    out[0] = Number(v & 0xFFFFFFFFn);
+    out[1] = Number((v >> 32n) & 0xFFFFFFFFn);
+    return out;
+  }
+
+  function hashPrefix(w0, w1) {
+    var h = 0x9E3779B1;
+    h = Math.imul(h ^ (w0 >>> 0), 0x85EBCA6B) >>> 0;
+    h = Math.imul((h ^ (h >>> 13)) ^ (w1 >>> 0), 0xC2B2AE35) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x27D4EB2F) >>> 0;
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
+  function hashX(x) {
+    var w = prefixWords(x, _w);
+    return hashPrefix(w[0], w[1]);
+  }
+
+  /* ---------------- фильтр Блума по хешу префикса ---------------- */
+  function bloomMix(h) {
+    h = h >>> 0;
+    h ^= h >>> 16; h = Math.imul(h, 0x7feb352d) >>> 0;
+    h ^= h >>> 15; h = Math.imul(h, 0x846ca68b) >>> 0;
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
+  function makeBloom(n) {
+    var bits = Math.max(64, Math.ceil(n * BLOOM_BITS_PER_KEY));
+    var words = Math.ceil(bits / 32);
+    bits = words * 32;
+    return { bits: bits, words: words, k: BLOOM_HASHES, arr: new Uint32Array(words), scale: bits / 4294967296 };
+  }
+
+  function bloomAdd(f, h) {
+    var h1 = h >>> 0, h2 = (bloomMix(h) | 1) >>> 0;
+    var arr = f.arr, k = f.k, scale = f.scale;
+    for (var i = 0; i < k; i++) {
+      var x = (h1 + i * h2) >>> 0;
+      var pos = Math.floor(x * scale);
+      arr[pos >>> 5] |= (1 << (pos & 31));
+    }
+  }
+
+  function bloomHas(f, h) {
+    var h1 = h >>> 0, h2 = (bloomMix(h) | 1) >>> 0;
+    var arr = f.arr, k = f.k, scale = f.scale;
+    for (var i = 0; i < k; i++) {
+      var x = (h1 + i * h2) >>> 0;
+      var pos = Math.floor(x * scale);
+      if ((arr[pos >>> 5] & (1 << (pos & 31))) === 0) return false;
+    }
+    return true;
+  }
+
+  /* ---------------- сортировка записей по префиксу (LSD, 4 прохода по 16 бит) ---------------- */
+  function sortRecords(bytes, n) {
+    if (n <= 1) return bytes.subarray(0, n * REC);
+    var u = new Uint32Array(bytes.buffer, bytes.byteOffset, n * 3);
+    var tmp = new Uint32Array(n * 3);
+    var src = u, dst = tmp;
+    var count = new Int32Array(65536);
+    for (var d = 0; d < 4; d++) {
+      var word = 1 + (d >> 1);            // 1..2 — слово префикса внутри записи
+      var sh = (d & 1) ? 16 : 0;
+      count.fill(0);
+      for (var i = 0; i < n; i++) count[(src[i * 3 + word] >>> sh) & 0xFFFF]++;
+      var sum = 0;
+      for (var v = 0; v < 65536; v++) { var c = count[v]; count[v] = sum; sum += c; }
+      for (var j = 0; j < n; j++) {
+        var dig = (src[j * 3 + word] >>> sh) & 0xFFFF;
+        var p = count[dig]++ * 3;
+        dst[p] = src[j * 3]; dst[p + 1] = src[j * 3 + 1]; dst[p + 2] = src[j * 3 + 2];
+      }
+      var t = src; src = dst; dst = t;
+    }
+    if (src !== u) u.set(src);            // 4 прохода — чётно, результат всегда в u
+    return bytes.subarray(0, n * REC);
+  }
+
+  /* сравнение префикса записи (по словам, со старшего) с целевым */
+  function cmpWords(a0, a1, w) {
+    if (a1 !== w[1]) return a1 < w[1] ? -1 : 1;
+    if (a0 !== w[0]) return a0 < w[0] ? -1 : 1;
+    return 0;
+  }
+
+  /* первый индекс записи с префиксом w; -1 если нет */
+  function findFirst(u, n, w) {
+    var lo = 0, hi = n - 1, ans = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >>> 1, q = mid * 3;
+      var c = cmpWords(u[q + 1], u[q + 2], w);
+      if (c < 0) lo = mid + 1;
+      else if (c > 0) hi = mid - 1;
+      else { ans = mid; hi = mid - 1; }
+    }
+    return ans;
+  }
+
+  /* ---------------- три узла поиска: Q, Q+G, Q-G ---------------- */
+  function shiftNodes(pt) {
+    var G = { x: S.GX, y: S.GY };
+    var nG = { x: S.GX, y: (S.P - S.GY) % S.P };
+    return [
+      { pt: pt, s: 0 },
+      { pt: S.pointAdd(pt, G), s: 1 },
+      { pt: S.pointAdd(pt, nG), s: -1 }
+    ];
+  }
+
+  /* полный ключ: k = (mirror ? -m : m) - s (mod n) — это и есть «offset» */
+  function offsetOf(m, s, mirror) {
+    var mb = BigInt(m), sb = BigInt(s);
+    return mirror ? (-mb - sb) : (mb - sb);
+  }
+
+  /* один узел: ищем запись для точки cpt = Q + s·G */
+  function lookupNodeEx(db, cpt, s) {
+    var u = db.u32, n = db.n, f = db.filter;
+    var probes = 0;
+    if (f && !bloomHas(f, hashX(cpt.x))) {
+      return { found: false, m: null, mirror: false, shift: s, offset: 0n, probes: 0, filtered: true };
+    }
+    var w = prefixWords(cpt.x, [0, 0]);
+    var idx = findFirst(u, n, w);
+    if (idx < 0) return { found: false, m: null, mirror: false, shift: s, offset: 0n, probes: 0, filtered: false };
+    var negY = (S.P - cpt.y) % S.P;
+    for (var j = idx; j < n; j++) {
+      var q = j * 3;
+      if (cmpWords(u[q + 1], u[q + 2], w) !== 0) break;
+      var m = u[q];
+      probes++;
+      var p2 = S.scalarMulG(BigInt(m));
+      if (p2 && p2.x === cpt.x) {
+        if (p2.y === cpt.y) {
+          return { found: true, m: m, mirror: false, shift: s, offset: offsetOf(m, s, false), probes: probes, filtered: false };
+        }
+        if (p2.y === negY) {
+          return { found: true, m: m, mirror: true, shift: s, offset: offsetOf(m, s, true), probes: probes, filtered: false };
+        }
+      }
+    }
+    return { found: false, m: null, mirror: false, shift: s, offset: 0n, probes: probes, filtered: false };
+  }
+
+  function lookupPointEx(db, pt) {
+    var nodes = shiftNodes(pt);
+    var probes = 0, tried = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      var s = nodes[i].s, cpt = nodes[i].pt;
+      if (!cpt) {
+        return { found: true, m: 0, shift: s, mirror: false, infinity: true,
+          offset: BigInt(-s), probes: probes, tried: i + 1, filtered: false };
+      }
+      var r = lookupNodeEx(db, cpt, s);
+      probes += r.probes;
+      if (r.filtered) continue;
+      tried++;
+      if (r.found) {
+        return { found: true, m: r.m, shift: s, mirror: r.mirror, offset: r.offset, probes: probes, tried: tried, filtered: false };
+      }
+    }
+    return { found: false, m: null, shift: 0, mirror: false, offset: 0n, probes: probes, tried: tried, filtered: tried === 0 };
+  }
+
+  function lookupKeyEx(db, pubHex) {
+    var pt = S.uncompressPoint(pubHex);
+    return lookupPointEx(db, pt);
+  }
+
+  /* ---------------- поиск по файлу (SKDB v5) ---------------- */
+  function makeFileReader(db) {
+    var cache = db.blockCache || (db.blockCache = new Map());
+    var n = db.n, hdr = db.hdr;
+    return function readBlock(bi) {
+      var hit = cache.get(bi);
+      if (hit) return Promise.resolve(hit);
+      var start = hdr + bi * BLOCK_ENTRIES * REC;
+      var end = Math.min(hdr + n * REC, start + BLOCK_ENTRIES * REC);
+      return db.file.slice(start, end).arrayBuffer().then(function (buf) {
+        var blk = { first: bi * BLOCK_ENTRIES, cnt: Math.floor(buf.byteLength / REC), u: new Uint32Array(buf) };
+        if (cache.size >= 24) cache.clear();
+        cache.set(bi, blk);
+        return blk;
+      });
+    };
+  }
+
+  /* поиск всех записей с нужным префиксом в одном узле cpt */
+  function fileScanNode(db, cpt, readBlock) {
+    var n = db.n, nBlocks = Math.ceil(n / BLOCK_ENTRIES);
+    var w = prefixWords(cpt.x, [0, 0]);
+    var lo = 0, hi = nBlocks - 1, probes = 0;
+
+    function findBlock() {
+      if (lo > hi) return Promise.resolve(-1);
+      var mid = (lo + hi) >>> 1;
+      return readBlock(mid).then(function (blk) {
+        probes++;
+        var u = blk.u, cnt = blk.cnt;
+        var cf = cmpWords(u[1], u[2], w);
+        var cl = cmpWords(u[(cnt - 1) * 3 + 1], u[(cnt - 1) * 3 + 2], w);
+        if (cf > 0) { hi = mid - 1; return findBlock(); }
+        if (cl < 0) { lo = mid + 1; return findBlock(); }
+        var a = 0, b = cnt - 1, ans = -1;
+        while (a <= b) {
+          var mm = (a + b) >>> 1;
+          var c = cmpWords(u[mm * 3 + 1], u[mm * 3 + 2], w);
+          if (c < 0) a = mm + 1;
+          else if (c > 0) b = mm - 1;
+          else { ans = mm; b = mm - 1; }
+        }
+        return ans < 0 ? -1 : blk.first + ans;
+      });
+    }
+
+    function collect(i, step, out) {
+      if (i < 0 || i >= n) return Promise.resolve(out);
+      var bi = Math.floor(i / BLOCK_ENTRIES);
+      return readBlock(bi).then(function (blk) {
+        var o = (i - blk.first) * 3;
+        if (cmpWords(blk.u[o + 1], blk.u[o + 2], w) !== 0) return out;
+        out.push(blk.u[o]);
+        return collect(i + step, step, out);
+      });
+    }
+
+    return findBlock().then(function (idx) {
+      if (idx < 0) return { hit: null, probes: probes };
+      var cand = [];
+      return collect(idx, 1, cand).then(function () {
+        return collect(idx - 1, -1, cand);
+      }).then(function () {
+        var negY = (S.P - cpt.y) % S.P;
+        for (var i = 0; i < cand.length; i++) {
+          probes++;
+          var p2 = S.scalarMulG(BigInt(cand[i]));
+          if (p2 && p2.x === cpt.x) {
+            if (p2.y === cpt.y) return { hit: { m: cand[i], mirror: false }, probes: probes };
+            if (p2.y === negY) return { hit: { m: cand[i], mirror: true }, probes: probes };
+          }
+        }
+        return { hit: null, probes: probes };
+      });
+    });
+  }
+
+  function fileLookupPointEx(db, pt) {
+    var nodes = shiftNodes(pt);
+    var readBlock = makeFileReader(db);
+    var probes = 0, tried = 0, i = 0;
+
+    function next() {
+      if (i >= nodes.length) {
+        return Promise.resolve({ found: false, m: null, shift: 0, mirror: false, offset: 0n, probes: probes, tried: tried });
+      }
+      var s = nodes[i].s, cpt = nodes[i].pt;
+      i++;
+      if (!cpt) {
+        return Promise.resolve({ found: true, m: 0, shift: s, mirror: false, infinity: true,
+          offset: BigInt(-s), probes: probes, tried: tried });
+      }
+      if (db.filter && !bloomHas(db.filter, hashX(cpt.x))) return next();
+      tried++;
+      return fileScanNode(db, cpt, readBlock).then(function (r) {
+        probes += r.probes;
+        if (r.hit) {
+          return { found: true, m: r.hit.m, shift: s, mirror: r.hit.mirror,
+            offset: offsetOf(r.hit.m, s, r.hit.mirror), probes: probes, tried: tried };
+        }
+        return next();
+      });
+    }
+    return next();
+  }
+
+  function fileLookupEx(db, pubHex) {
+    var pt = S.uncompressPoint(pubHex);
+    return fileLookupPointEx(db, pt);
+  }
+
+  /* фильтр Блума по файлу: один проход по записям */
+  function buildFilterFromFile(db, onProgress) {
+    var n = db.n, filter = makeBloom(n);
+    var CH = 1 << 20;                 // 1 МБ байт за проход
+    var i = 0;
+    function next() {
+      if (i >= n) return Promise.resolve(filter);
+      var cnt = Math.min(Math.floor(CH / REC), n - i);
+      return db.file.slice(db.hdr + i * REC, db.hdr + (i + cnt) * REC).arrayBuffer().then(function (buf) {
+        var u = new Uint32Array(buf);
+        for (var j = 0; j < u.length; j += 3) bloomAdd(filter, hashPrefix(u[j + 1], u[j + 2]));
+        i += cnt;
+        if (onProgress) onProgress(i, n);
+        return next();
+      });
+    }
+    return next();
+  }
+
+  /* ---------------- генерация: только чётные k, шаг 2G ---------------- */
+  function generateRecords(Ss, k0, k1, onBatch, isStopped) {
+    var start = (k0 % 2 === 0) ? k0 : k0 + 1;
+    if (start > k1) return;
+    var PP = Ss.P;
+    var DG = Ss.scalarMulG(2n);
+    var CH = 512, BATCH = 4096;                 // 4096 записей = 48 КБ
+    var buf = new Uint32Array(BATCH * 3), bi = 0;
+    var jac = Ss.scalarMulG_jac(BigInt(start));
+    var k = start;
+    while (k <= k1) {
+      if (isStopped && isStopped()) break;
+      var cnt = Math.min(CH, Math.floor((k1 - k) / 2) + 1);
+      var Xs = new Array(cnt), Zs = new Array(cnt);
+      for (var c = 0; c < cnt; c++) { Xs[c] = jac.X; Zs[c] = jac.Z; jac = Ss.jacAddAffine(jac, DG.x, DG.y); }
+      var pre = new Array(cnt), acc = 1n;
+      for (var i = 0; i < cnt; i++) { pre[i] = acc; acc = (acc * Zs[i]) % PP; }
+      var inv = Ss.invP(acc), xs = new Array(cnt);
+      for (var i2 = cnt - 1; i2 >= 0; i2--) {
+        var zi = (inv * pre[i2]) % PP;
+        inv = (inv * Zs[i2]) % PP;
+        xs[i2] = (Xs[i2] * zi % PP) * zi % PP;
+      }
+      for (var i3 = 0; i3 < cnt; i3++) {
+        var w = prefixWords(xs[i3], _w);
+        buf[bi++] = k + i3 * 2;
+        buf[bi++] = w[0]; buf[bi++] = w[1];
+        if (bi === BATCH * 3) { onBatch(buf); buf = new Uint32Array(BATCH * 3); bi = 0; }
+      }
+      k += cnt * 2;
+    }
+    if (bi > 0) onBatch(buf.subarray(0, bi));
+  }
+
+  /* ---------------- сколько записей в диапазоне ---------------- */
+  function capacity(nKeys, from) {
+    var f = Number(from || 1);
+    var first = (f % 2 === 0) ? f : f + 1;
+    var last = f + Number(nKeys) - 1;
+    return first > last ? 0 : Math.floor((last - first) / 2) + 1;
+  }
+
+  function recordCount(nKeys) { return Math.ceil(Number(nKeys) / STEP); }
+
+  /* ---------------- сборка (однопоточный путь) ---------------- */
+  function buildDatabase(N, opts) {
+    opts = opts || {};
+    var from = opts.from !== undefined ? Number(opts.from) : 1;
+    var t0 = now();
+    var kEnd = from + N - 1;
+    var first = (from % 2 === 0) ? from : from + 1;
+    var cap = capacity(N, from);
+    var recs = new Uint8Array(cap * REC);
+    var u32 = new Uint32Array(recs.buffer);
+    var filter = makeBloom(cap);
+    var fi = 0;
+    var CHUNK = 1 << 16;                       // ключей за шаг
+    var k = from;
+
+    return new Promise(function (resolve) {
+      function finish(stopped) {
+        var sorted = sortRecords(recs, fi);
+        resolve({
+          sorted: true, mem: true, ordered: true, stopped: !!stopped, from: first, to: first + 2 * (fi - 1),
+          recs: sorted, u32: new Uint32Array(sorted.buffer, sorted.byteOffset, fi * 3),
+          n: fi, built: fi, filter: filter, ms: now() - t0
+        });
+      }
+      if (cap === 0) { finish(false); return; }
+      function step() {
+        if (opts.shouldStop && opts.shouldStop()) { finish(true); return; }
+        var k1 = Math.min(kEnd, k + CHUNK - 1);
+        generateRecords(S, k, k1, function (buf) {
+          for (var j = 0; j < buf.length; j += 3) {
+            u32[fi * 3] = buf[j];
+            u32[fi * 3 + 1] = buf[j + 1]; u32[fi * 3 + 2] = buf[j + 2];
+            bloomAdd(filter, hashPrefix(buf[j + 1], buf[j + 2]));
+            fi++;
+          }
+        }, opts.shouldStop);
+        k = k1 + 1;
+        if (opts.onProgress) opts.onProgress(fi, cap);
+        if (k > kEnd) { finish(false); return; }
+        if (opts.shouldStop && opts.shouldStop()) { finish(true); return; }
+        setTimeout(step, 0);
+      }
+      step();
+    });
+  }
+
+  /* ---------------- оценка памяти ---------------- */
+  function estimate(nKeys) {
+    var n = recordCount(nKeys);
+    var records = n * REC;
+    var filter = Math.ceil(n * BLOOM_BITS_PER_KEY / 32) * 4;
+    var tmp = n * REC;                        // временный буфер сортировки
+    return { n: n, records: records, filter: filter, tmp: tmp, total: records + filter, peak: records + filter + tmp };
+  }
+
+  var api = {
+    REC: REC, STEP: STEP, PFX_BITS: PFX_BITS, PFX_SHIFT: PFX_SHIFT, HDR: HDR, VERSION: VERSION,
+    BLOCK_ENTRIES: BLOCK_ENTRIES, BLOOM_BITS_PER_KEY: BLOOM_BITS_PER_KEY, BLOOM_HASHES: BLOOM_HASHES,
+    prefixWords: prefixWords, hashPrefix: hashPrefix, hashX: hashX,
+    makeBloom: makeBloom, bloomAdd: bloomAdd, bloomHas: bloomHas,
+    sortRecords: sortRecords, cmpWords: cmpWords, findFirst: findFirst,
+    shiftNodes: shiftNodes, lookupNodeEx: lookupNodeEx, lookupPointEx: lookupPointEx, lookupKeyEx: lookupKeyEx,
+    fileLookupPointEx: fileLookupPointEx, fileLookupEx: fileLookupEx, buildFilterFromFile: buildFilterFromFile,
+    generateRecords: generateRecords, buildDatabase: buildDatabase, estimate: estimate,
+    capacity: capacity, recordCount: recordCount
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.Secp256k1DB = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var S = window.Secp256k1;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var el = {
+    pub: $('pub'), k: $('k'), pubMsg: $('pubMsg'), kMsg: $('kMsg'),
+    calcBtn: $('calcBtn'), clearBtn: $('clearBtn'), exampleBtn: $('exampleBtn'),
+    resBox: $('resultBox'), resTag: $('resTag'), resHex: $('resHex'), resActions: $('resActions'),
+    detail: $('detail'), dVerify: $('dVerify'), dK: $('dK'), dKG: $('dKG'),
+    dUnc: $('dUnc'), dX: $('dX'), dY: $('dY'), dMs: $('dMs'),
+    copyRes: $('copyRes'), copyAll: $('copyAll'),
+    memList: $('memList'), memCount: $('memCount'), memExport: $('memExport'), memClear: $('memClear'),
+    toast: $('toast'),
+    kList: $('kList'), batchBtn: $('batchBtn'), batchCopy: $('batchCopy'), batchMsg: $('batchMsg'), batchOut: $('batchOut')
+  };
+
+  var memory = [];        // { id, pub, k, result, kG, inf, verified, time }
+  var memSeq = 0;
+  var last = null;        // последний успешный результат
+  var lastBatch = null;   // последний пакетный расчёт
+
+  /* ---------- утилиты ---------- */
+  var toastTimer = null;
+  function toast(text) {
+    el.toast.textContent = text || 'Скопировано';
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.classList.remove('show'); }, 1600);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Скопировано'); }, function () { fallbackCopy(text); });
+    } else { fallbackCopy(text); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    toast(ok ? 'Скопировано' : 'Не удалось скопировать — выделите текст вручную');
+  }
+
+  function normHex(s) { return String(s || '').replace(/\s+/g, '').replace(/^0[xX]/, '').toLowerCase(); }
+
+  function shortHex(h, head, tail) {
+    if (!h) return '—';
+    if (h.length <= head + tail + 1) return h;
+    return h.slice(0, head) + '…' + h.slice(-tail);
+  }
+
+  function nowTime() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  /* ---------- живая проверка ключа ---------- */
+  function checkPub() {
+    var raw = el.pub.value;
+    if (!raw.trim()) {
+      el.pub.classList.remove('good', 'bad');
+      el.pubMsg.className = 'msg';
+      el.pubMsg.textContent = 'Вставьте ключ — проверка формата и принадлежности кривой выполнится сразу.';
+      return { ok: false, empty: true };
+    }
+    try {
+      var pt = S.uncompressPoint(raw);
+      el.pub.classList.remove('bad'); el.pub.classList.add('good');
+      el.pubMsg.className = 'msg ok';
+      el.pubMsg.textContent = '✓ Корректный сжатый ключ · префикс ' + normHex(raw).slice(0, 2) +
+        ' · точка лежит на secp256k1 · y ' + (((pt.y & 1n) === 0n) ? 'чётный' : 'нечётный');
+      return { ok: true, pt: pt };
+    } catch (e) {
+      el.pub.classList.remove('good'); el.pub.classList.add('bad');
+      el.pubMsg.className = 'msg err';
+      el.pubMsg.textContent = '✕ ' + e.message;
+      return { ok: false, error: e.message };
+    }
+  }
+
+  function checkK() {
+    var raw = el.k.value;
+    if (!raw.trim()) {
+      el.k.classList.remove('good', 'bad');
+      el.kMsg.className = 'msg';
+      el.kMsg.textContent = 'Целое число: десятичное (12345) или hex (0x1A2B). Можно отрицательное — тогда k·G прибавится.';
+      return { ok: false, empty: true };
+    }
+    try {
+      var sc = S.parseScalar(raw);
+      el.k.classList.remove('bad'); el.k.classList.add('good');
+      el.kMsg.className = 'msg ok';
+      var t = '✓ k = ' + sc.raw.toString() + (sc.negative ? ' (отрицательное → прибавляем |k|·G)' : '');
+      if (sc.reducedFlag) t += ' · по модулю n: ' + sc.reduced.toString();
+      if (sc.reduced === 0n) t += ' · k ≡ 0 (mod n) → результат равен исходному ключу';
+      el.kMsg.textContent = t;
+      return { ok: true, sc: sc };
+    } catch (e) {
+      el.k.classList.remove('good'); el.k.classList.add('bad');
+      el.kMsg.className = 'msg err';
+      el.kMsg.textContent = '✕ ' + e.message;
+      return { ok: false, error: e.message };
+    }
+  }
+
+  /* ---------- отрисовка результата ---------- */
+  function renderPlaceholder() {
+    last = null;
+    el.resTag.innerHTML = '';
+    el.resHex.className = 'hex';
+    el.resHex.innerHTML = '<span class="placeholder">—  результат появится здесь  —</span>';
+    el.resActions.hidden = true;
+    el.detail.hidden = true;
+  }
+
+  function renderResult(r, pubNorm, kRaw) {
+    last = { r: r, pub: pubNorm, k: kRaw };
+
+    if (r.isInfinity) {
+      el.resTag.innerHTML = '<span class="tag warn">∞ бесконечность</span>';
+      el.resHex.className = 'hex inf';
+      el.resHex.textContent = '∞  Точка на бесконечности — P = k·G, публичного ключа не существует';
+      el.resActions.hidden = false;
+    } else {
+      var pref = r.resultCompressed.slice(0, 2);
+      el.resTag.innerHTML = '<span class="tag ok">' + (r.verified ? '✓ проверено' : 'результат') + '</span>' +
+        ' <span class="tag">' + pref + ' · y ' + (pref === '02' ? 'чётный' : 'нечётный') + '</span>';
+      el.resHex.className = 'hex';
+      el.resHex.innerHTML = '<span class="p' + pref.slice(1) + '">' + pref + '</span>' + r.resultCompressed.slice(2);
+      el.resActions.hidden = false;
+    }
+
+    el.detail.hidden = false;
+
+    if (r.isInfinity) {
+      el.dVerify.textContent = '— (результат — нейтральный элемент, ключа нет)';
+    } else {
+      el.dVerify.innerHTML = r.verified
+        ? '<span style="color:#3ddc97">✓ (результат + k·G) = исходный ключ — совпадает</span>'
+        : '<span style="color:#ff6b6b">✕ не сошлось (сообщите об этом)</span>';
+    }
+
+    var kk = r.k;
+    el.dK.textContent = kk.toString() + '   ·   0x' + kk.toString(16).toUpperCase();
+    el.dKG.textContent = r.kGCompressed || '∞ (k ≡ 0 mod n)';
+    el.dUnc.textContent = r.resultUncompressed || '—';
+    el.dX.textContent = r.result ? '0x' + S.toHex32(r.result.x).toUpperCase() : '—';
+    el.dY.textContent = r.result ? '0x' + S.toHex32(r.result.y).toUpperCase() : '—';
+    el.dMs.textContent = r.ms.toFixed(2) + ' мс';
+  }
+
+  /* ---------- вычисление ---------- */
+  function compute(addToMemory) {
+    var ck = checkK();
+    var cp = checkPub();
+    if (!cp.ok || !ck.ok) {
+      renderPlaceholder();
+      return false;
+    }
+    var pubNorm = normHex(el.pub.value);
+    var kRaw = el.k.value.trim();
+    var r;
+    try {
+      r = S.subtractMultipleG(pubNorm, kRaw);
+    } catch (e) {
+      renderPlaceholder();
+      el.resTag.innerHTML = '<span class="tag err">ошибка</span>';
+      el.resHex.className = 'hex inf';
+      el.resHex.textContent = '✕ ' + e.message;
+      return false;
+    }
+
+    renderResult(r, pubNorm, kRaw);
+
+    if (addToMemory !== false) {
+      pushMemory(pubNorm, kRaw, r.k.toString(), r.resultCompressed, r.isInfinity, r.verified);
+      renderMemory();
+    }
+    return true;
+  }
+
+  /* ---------- пакетный режим ---------- */
+  function pushMemory(pub, kRaw, kMod, result, inf, verified) {
+    memory.unshift({
+      id: ++memSeq,
+      pub: pub,
+      k: kRaw,
+      kMod: kMod,
+      result: inf ? null : result,
+      inf: inf,
+      verified: verified,
+      time: nowTime()
+    });
+    if (memory.length > 200) memory.pop();
+  }
+
+  function runBatch() {
+    if (!checkPub().ok) {
+      el.batchMsg.className = 'msg err';
+      el.batchMsg.textContent = '✕ сначала введите корректный публичный ключ';
+      return;
+    }
+    if (!el.kList.value.trim()) {
+      el.batchMsg.className = 'msg err';
+      el.batchMsg.textContent = '✕ введите хотя бы одно значение k';
+      return;
+    }
+    var pubNorm = normHex(el.pub.value);
+    var bt;
+    try {
+      bt = S.batchSubtract(pubNorm, el.kList.value);
+    } catch (e) {
+      el.batchMsg.className = 'msg err';
+      el.batchMsg.textContent = '✕ ' + e.message;
+      return;
+    }
+    lastBatch = { pub: pubNorm, items: bt.items };
+
+    var errs = 0, html = '';
+    for (var i = 0; i < bt.items.length; i++) {
+      var it = bt.items[i];
+      if (it.error) {
+        errs++;
+        html += '<div class="brow err" data-i="' + i + '"><span class="bk">' + escapeHtml(it.input) + '</span>' +
+          '<span class="br">' + escapeHtml(it.error) + '</span><span></span></div>';
+      } else if (it.isInfinity) {
+        html += '<div class="brow inf" data-i="' + i + '"><span class="bk">' + escapeHtml(it.input) + '</span>' +
+          '<span class="br">∞ точка на бесконечности (P = k·G)</span><span></span></div>';
+      } else {
+        html += '<div class="brow" data-i="' + i + '"><span class="bk">' + escapeHtml(it.input) + '</span>' +
+          '<span class="br">' + it.resultCompressed + '</span>' +
+          '<button class="sm ghost" data-bact="copy" type="button">Копировать</button></div>';
+      }
+    }
+    el.batchOut.hidden = false;
+    el.batchOut.innerHTML = html;
+    el.batchMsg.className = 'msg ok';
+    el.batchMsg.textContent = '✓ ' + bt.items.length + ' знач. · ошибок: ' + errs + ' · ' + bt.ms.toFixed(2) + ' мс';
+
+    // добавляем успешные результаты в память (в исходном порядке)
+    for (var j = bt.items.length - 1; j >= 0; j--) {
+      var x = bt.items[j];
+      if (x.error) continue;
+      pushMemory(pubNorm, x.input, x.k.toString(), x.resultCompressed, x.isInfinity, x.verified);
+    }
+    renderMemory();
+  }
+
+  el.batchBtn.addEventListener('click', runBatch);
+
+  el.batchOut.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('button[data-bact]') : null;
+    if (!btn) return;
+    var row = btn.closest('.brow');
+    if (!row || !lastBatch) return;
+    var it = lastBatch.items[Number(row.getAttribute('data-i'))];
+    if (it && it.resultCompressed) copyText(it.resultCompressed);
+  });
+
+  el.batchCopy.addEventListener('click', function () {
+    if (!lastBatch) { toast('Сначала выполните пакетный расчёт'); return; }
+    var lines = ['# secp256k1: P - k*G', '# pub: ' + lastBatch.pub, '# k | result'];
+    for (var i = 0; i < lastBatch.items.length; i++) {
+      var it = lastBatch.items[i];
+      lines.push(it.input + ' | ' + (it.error ? 'ERROR: ' + it.error : (it.isInfinity ? 'INFINITY' : it.resultCompressed)));
+    }
+    copyText(lines.join('\n'));
+  });
+
+  /* ---------- память ---------- */
+  function renderMemory() {
+    el.memCount.textContent = String(memory.length);
+    if (!memory.length) {
+      el.memList.innerHTML = '<div class="mem-empty">Пока пусто. Каждое вычисление автоматически сохраняется сюда: ключ, k и результат.</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < memory.length; i++) {
+      var m = memory[i];
+      html += '<div class="card" data-id="' + m.id + '">' +
+        '<div class="top"><span class="idx">#' + m.id + ' · ' + m.time + '</span>' +
+        (m.verified ? '<span class="tag ok">✓</span>' : '') + '</div>' +
+        '<div class="line"><b>ключ:</b> ' + m.pub + '</div>' +
+        '<div class="line"><b>k:</b> ' + escapeHtml(m.k) + ' &nbsp;(mod n = ' + m.kMod + ')</div>' +
+        '<div class="res' + (m.inf ? ' inf' : '') + '">' + (m.inf ? '∞ (точка на бесконечности)' : m.result) + '</div>' +
+        '<div class="acts">' +
+        (m.inf ? '' : '<button class="sm" data-act="copy" type="button">Копировать</button>') +
+        '<button class="sm ghost" data-act="restore" type="button">Вернуть в поля</button>' +
+        '<button class="sm ghost" data-act="del" type="button">Удалить</button>' +
+        '</div></div>';
+    }
+    el.memList.innerHTML = html;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function findMem(id) {
+    for (var i = 0; i < memory.length; i++) if (memory[i].id === id) return memory[i];
+    return null;
+  }
+
+  /* ---------- события ---------- */
+  el.pub.addEventListener('input', function () { checkPub(); });
+  el.k.addEventListener('input', function () { checkK(); });
+  el.calcBtn.addEventListener('click', function () { compute(true); });
+
+  function onEnter(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      compute(true);
+    }
+  }
+  el.pub.addEventListener('keydown', onEnter);
+  el.k.addEventListener('keydown', onEnter);
+
+  el.clearBtn.addEventListener('click', function () {
+    el.pub.value = ''; el.k.value = '';
+    checkPub(); checkK();
+    renderPlaceholder();
+    el.pub.focus();
+  });
+
+  el.exampleBtn.addEventListener('click', function () {
+    // 2G — известный ключ; 2G − 1·G = G
+    el.pub.value = '02C6047F9441ED7D6D3045406E95C07CD85C778E4B8CEF3CA7ABAC09B95C709EE5';
+    el.k.value = '1';
+    checkPub(); checkK();
+    compute(true);
+  });
+
+  el.copyRes.addEventListener('click', function () {
+    if (!last) return;
+    if (last.r.isInfinity) { toast('Результат — бесконечность, копировать нечего'); return; }
+    copyText(last.r.resultCompressed);
+  });
+
+  el.copyAll.addEventListener('click', function () {
+    if (!last) return;
+    var r = last.r;
+    var lines = [
+      'secp256k1: P - k*G',
+      'pub    : ' + last.pub,
+      'k      : ' + last.k + ' (mod n: ' + r.k.toString() + ')',
+      'k*G    : ' + (r.kGCompressed || 'infinity'),
+      'result : ' + (r.resultCompressed || 'infinity (point at infinity)'),
+      'x      : ' + (r.result ? '0x' + S.toHex32(r.result.x).toUpperCase() : '-'),
+      'y      : ' + (r.result ? '0x' + S.toHex32(r.result.y).toUpperCase() : '-'),
+      'verify : ' + (r.isInfinity ? 'n/a' : (r.verified ? 'OK (result + k*G = pub)' : 'FAILED'))
+    ];
+    copyText(lines.join('\n'));
+  });
+
+  el.memList.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+    if (!btn) return;
+    var card = btn.closest('.card');
+    if (!card) return;
+    var id = Number(card.getAttribute('data-id'));
+    var m = findMem(id);
+    if (!m) return;
+    var act = btn.getAttribute('data-act');
+
+    if (act === 'copy') {
+      if (m.result) copyText(m.result);
+    } else if (act === 'restore') {
+      el.pub.value = m.pub;
+      el.k.value = m.k;
+      checkPub(); checkK();
+      compute(false);
+      el.pub.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (act === 'del') {
+      memory = memory.filter(function (x) { return x.id !== id; });
+      renderMemory();
+    }
+  });
+
+  el.memClear.addEventListener('click', function () {
+    if (!memory.length) return;
+    if (!window.confirm('Очистить всю память (' + memory.length + ' записей)?')) return;
+    memory = [];
+    renderMemory();
+  });
+
+  el.memExport.addEventListener('click', function () {
+    if (!memory.length) { toast('Память пуста'); return; }
+    var lines = [];
+    lines.push('# secp256k1 — память калькулятора (P - k*G)');
+    lines.push('# формат: <публичный ключ> | <k> | <результат>');
+    lines.push('');
+    for (var i = memory.length - 1; i >= 0; i--) {
+      var m = memory[i];
+      lines.push(m.pub + ' | ' + m.k + ' | ' + (m.inf ? 'INFINITY' : m.result));
+    }
+    var blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'secp256k1-memory.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    toast('Файл памяти сформирован');
+  });
+
+  /* ---------- старт ---------- */
+  renderPlaceholder();
+  renderMemory();
+  checkPub(); checkK();
+})();
+</script>
+<script>
+/* UI раздела 03: база «каждый 2-й ключ», префикс 1/4 x (64 бита), файл SKDB v5 */
+(function () {
+  'use strict';
+  var S = window.Secp256k1, DB = window.Secp256k1DB;
+  function $(id) { return document.getElementById(id); }
+
+  var el = {
+    size: $('dbSize'), est: $('dbEst'), build: $('dbBuild'), stop: $('dbStop'),
+    bar: $('dbBar'), status: $('dbStatus'), mem: $('dbMem'),
+    check: $('dbCheck'), result: $('dbResult'),
+    resHex: $('resHex'), resDb: $('resDb'), dK: $('dK'),
+    batchOut: $('batchOut'), calcBtn: $('calcBtn'), kField: $('k'),
+    save: $('dbSave'), loadBtn: $('dbLoadBtn'), file: $('dbFile'), fileMsg: $('dbFileMsg'),
+    from: $('dbFrom'), to: $('dbTo'), range: $('dbRange'),
+    scanCount: $('dbScanCount'), scanStep: $('dbScanStep'), scanBtn: $('dbScanBtn'),
+    scanAuto: $('dbScanAuto'), scanMsg: $('dbScanMsg'), scanResult: $('dbScanResult')
+  };
+
+  var SIZES = [18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31];
+  var state = { db: null, N: 0, building: false, stopFlag: false, t0: 0 };
+
+  function cores() {
+    var c = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : 1;
+    return Math.max(1, Math.min(c, 16));
+  }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function fmtBig(b) { return fmt(b.toString()); }
+  function fmtTime(sec) {
+    if (sec < 1) return Math.round(sec * 1000) + ' мс';
+    var t = Math.max(0, Math.round(sec));
+    if (t < 60) return t + ' с';
+    var m = Math.floor(t / 60), s = t % 60;
+    return m + ' мин' + (s ? ' ' + s + ' с' : '');
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function memText(bytes) {
+    var mb = bytes / 1048576;
+    return mb >= 1024 ? (mb / 1024).toFixed(2) + ' ГБ' : Math.round(mb) + ' МБ';
+  }
+  function modN(x) { var r = x % S.N; return r < 0n ? r + S.N : r; }
+
+  function parseK(str) {
+    var s = String(str === undefined || str === null ? '' : str).trim().replace(/[\s_]/g, '');
+    if (!s) return null;
+    if (/^0[xX][0-9a-fA-F]+$/.test(s)) { try { return BigInt(s); } catch (e) { return null; } }
+    if (/^[0-9]+$/.test(s)) { try { return BigInt(s); } catch (e) { return null; } }
+    return null;
+  }
+
+  function readRange() {
+    var bits = parseInt(el.size.value, 10);
+    var from = parseK(el.from ? el.from.value : '');
+    var to = parseK(el.to ? el.to.value : '');
+    if (from === null) from = 1n;
+    if (to === null) to = (1n << BigInt(bits));
+    return { from: from, to: to };
+  }
+
+  function rangeInfo() {
+    var r = readRange();
+    if (r.from < 1n) return { ok: false, err: '«k от» должно быть ≥ 1' };
+    if (r.to < r.from) return { ok: false, err: '«k до» должно быть ≥ «k от»' };
+    if (r.to > 4294967295n) return { ok: false, err: '«k до» должно быть ≤ 4 294 967 295 (k хранится в 32 битах)' };
+    var count = Number(r.to - r.from + 1n);
+    if (count > 2147483648) return { ok: false, err: 'слишком много ключей: максимум 2^31' };
+    return { ok: true, from: r.from, to: r.to, count: count };
+  }
+
+  function rangeText(db) {
+    var f = db && db.from !== undefined ? db.from : 1;
+    var t = db && db.to !== undefined ? db.to : (db ? db.built : 0);
+    return fmt(f) + ' … ' + fmt(t);
+  }
+
+  function estFor(N) {
+    var e = DB.estimate(N);
+    return { n: e.n, records: e.records, filter: e.filter, tmp: e.tmp, mem: e.total, peak: e.peak, sec: N * 4.0e-6 / cores() };
+  }
+
+  function fillRangeFromSize() {
+    var bits = parseInt(el.size.value, 10);
+    if (el.from) el.from.value = '1';
+    if (el.to) el.to.value = String(Math.pow(2, bits));
+    updateRangeMsg();
+  }
+
+  function updateRangeMsg() {
+    if (!el.range) return;
+    var ri = rangeInfo();
+    if (!ri.ok) { el.range.className = 'msg err'; el.range.textContent = '✕ ' + ri.err; return; }
+    el.range.className = 'msg';
+    el.range.textContent = 'Диапазон: k = ' + fmt(ri.from) + ' … ' + fmt(ri.to) + ' · ключей: ' + fmt(ri.count) +
+      ' · записей в базе (каждый 2-й, чётные m): ' + fmt(DB.capacity(ri.count, ri.from));
+  }
+
+  (function initSizes() {
+    var html = '';
+    for (var i = 0; i < SIZES.length; i++) {
+      var b = SIZES[i], N = Math.pow(2, b), e = estFor(N);
+      html += '<option value="' + b + '"' + (b === 24 ? ' selected' : '') + '>2^' + b + ' — ' + fmt(N) +
+        ' ключей → ' + fmt(e.n) + ' записей · ' + memText(e.mem) + ' ОЗУ · ≈ ' + fmtTime(e.sec) + '</option>';
+    }
+    el.size.innerHTML = html;
+  })();
+
+  function updateEst() {
+    var bits = parseInt(el.size.value, 10);
+    var ri = rangeInfo();
+    var N = ri.ok ? ri.count : Math.pow(2, bits);
+    var e = estFor(N);
+    var txt = 'Записей: ' + fmt(e.n) + ' (каждый 2-й ключ из ' + fmt(N) + ') × 12 байт = ' + memText(e.records) +
+      ' — из них 4 Б на k и 8 Б на поле префикса 1/4 x (64 значащих бита) · фильтр Блума ' + memText(e.filter) +
+      ' = ' + memText(e.mem) + ' ОЗУ после сборки · при сортировке временно ещё ' + memText(e.tmp) +
+      ' (пик ' + memText(e.peak) + ') · потоков: ' + cores() + ' · оценка счёта: ' + fmtTime(e.sec) + '.';
+    if (e.peak >= 4 * 1073741824) {
+      txt += ' ⚠ пик ' + memText(e.peak) + ' — это очень много: берите такой размер только если ОЗУ действительно хватает.';
+    }
+    if (N >= 2147483648) txt += ' Это предел: k хранятся в 32 битах.';
+    el.est.textContent = txt;
+  }
+
+  el.size.addEventListener('change', function () { fillRangeFromSize(); updateEst(); });
+  if (el.from) el.from.addEventListener('input', function () { updateRangeMsg(); updateEst(); });
+  if (el.to) el.to.addEventListener('input', function () { updateRangeMsg(); updateEst(); });
+
+  var lastProg = 0;
+  var prog = { t: 0, done: 0, rate: 0 };
+  function onProgress(done, N, t0) {
+    var now = performance.now();
+    if (now - lastProg < 100 && done < N) return;
+    lastProg = now;
+    var frac = N > 0 ? done / N : 0;
+    el.bar.style.width = (frac * 100).toFixed(1) + '%';
+    var dt = (now - prog.t) / 1000;
+    if (prog.t === 0) {
+      prog.t = now; prog.done = done;
+    } else if (dt >= 0.4) {
+      var inst = (done - prog.done) / dt;
+      prog.rate = prog.rate > 0 ? (prog.rate * 0.6 + inst * 0.4) : inst;
+      prog.t = now; prog.done = done;
+    }
+    var elapsed = (now - t0) / 1000;
+    var rate = prog.rate > 0 ? prog.rate : (done > 0 ? done / elapsed : 0);
+    var eta = rate > 0 ? (N - done) / rate : 0;
+    el.status.textContent = 'Строим базу: ' + fmt(done) + ' / ' + fmt(N) + ' записей (' + (frac * 100).toFixed(1) +
+      '%) · ' + fmtTime(elapsed) + ' · осталось ≈ ' + fmtTime(eta) + ' · ' + fmt(Math.round(rate)) + ' записей/с';
+  }
+
+  function showMem() {
+    if (typeof performance !== 'undefined' && performance.memory) {
+      el.mem.textContent = 'Память вкладки: JS heap ' + Math.round(performance.memory.usedJSHeapSize / 1048576) +
+        ' МБ (лимит ' + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + ' МБ).';
+    } else {
+      el.mem.textContent = '';
+    }
+  }
+
+  /* ---------- воркер: генерирует только чётные k (запись = 4 слова u32) ---------- */
+  function workerSource() {
+    var core = document.getElementById('corejs').textContent;
+    var dbsrc = document.getElementById('dbjs').textContent;
+    var glue = [
+      "self.onmessage = function (ev) {",
+      "  var m = ev.data; if (!m) return;",
+      "  if (m.type === 'stop') { self.__stop = true; return; }",
+      "  if (m.type !== 'build') return;",
+      "  self.__stop = false;",
+      "  var S = self.Secp256k1, DB = self.Secp256k1DB;",
+      "  var k = m.k0, k1 = m.k1, STEP = 1 << 16;",
+      "  (function next() {",
+      "    if (self.__stop || k > k1) { self.postMessage({ type: 'done' }); return; }",
+      "    var end = Math.min(k1, k + STEP - 1);",
+      "    DB.generateRecords(S, k, end, function (buf) {",
+      "      self.postMessage({ type: 'batch', data: buf }, [buf.buffer]);",
+      "    }, function () { return self.__stop; });",
+      "    k = end + 1;",
+      "    setTimeout(next, 0);",
+      "  })();",
+      "};"
+    ].join('\n');
+    return core + '\n' + dbsrc + '\n' + glue;
+  }
+
+  function buildParallel(N, W, t0, recs, u32, filter, fromNum) {
+    var url = URL.createObjectURL(new Blob([workerSource()], { type: 'text/javascript' }));
+    var chunk = Math.ceil(N / W);
+    var ranges = [];
+    for (var i = 0; i < W; i++) {
+      var k0 = fromNum + i * chunk, k1 = Math.min(fromNum + N - 1, fromNum + (i + 1) * chunk - 1);
+      if (k0 <= k1) ranges.push([k0, k1]);
+    }
+    var firstStored = (fromNum % 2 === 0) ? fromNum : fromNum + 1;
+    return new Promise(function (resolve, reject) {
+      var workers = [], doneCount = 0, total = 0, finished = false;
+      function cleanup() {
+        workers.forEach(function (w) { try { w.terminate(); } catch (e) {} });
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }
+      function finish(stopped) {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        var trimmed = recs.subarray(0, total * DB.REC);
+        resolve({
+          sorted: true, mem: true, recs: trimmed, filter: filter, n: total, built: total,
+          ordered: false, stopped: !!stopped, from: firstStored, to: firstStored + 2 * (total - 1),
+          ms: performance.now() - t0
+        });
+      }
+      ranges.forEach(function (r) {
+        var w = new Worker(url);
+        workers.push(w);
+        w.onmessage = function (ev) {
+          var m = ev.data;
+          if (m.type === 'batch') {
+            if (finished) return;
+            var d = m.data;
+            for (var j = 0; j < d.length; j += 3) {
+              u32[total * 3] = d[j];
+              u32[total * 3 + 1] = d[j + 1]; u32[total * 3 + 2] = d[j + 2];
+              DB.bloomAdd(filter, DB.hashPrefix(d[j + 1], d[j + 2]));
+              total++;
+            }
+            onProgress(total, recs.length / DB.REC, t0);
+          } else if (m.type === 'done') {
+            doneCount++;
+            if (doneCount === ranges.length) finish(state.stopFlag);
+          }
+        };
+        w.onerror = function (e) {
+          if (finished) return;
+          finished = true; cleanup(); reject(e);
+        };
+        w.postMessage({ type: 'build', k0: r[0], k1: r[1] });
+      });
+      var stopTimer = setInterval(function () {
+        if (finished) { clearInterval(stopTimer); return; }
+        if (state.stopFlag) {
+          workers.forEach(function (w) { try { w.postMessage({ type: 'stop' }); } catch (e) {} });
+        }
+      }, 150);
+    });
+  }
+
+  function buildFail(msg) {
+    state.building = false;
+    el.build.disabled = false;
+    el.stop.disabled = true;
+    el.size.disabled = false;
+    el.status.textContent = msg;
+  }
+
+  function build() {
+    if (state.building) return;
+    var ri = rangeInfo();
+    if (!ri.ok) { el.status.textContent = '✕ ' + ri.err; return; }
+    var N = ri.count, fromNum = Number(ri.from);
+    var cap = DB.capacity(N, fromNum);
+    if (!cap) { el.status.textContent = '✕ В диапазоне нет чётных ключей — база пустая.'; return; }
+    state.building = true;
+    state.stopFlag = false;
+    state.db = null;
+    el.build.disabled = true;
+    el.stop.disabled = false;
+    el.size.disabled = true;
+    el.bar.style.width = '0%';
+    el.result.hidden = true;
+    state.t0 = performance.now();
+    var t0 = state.t0;
+    lastProg = 0;
+    prog = { t: 0, done: 0, rate: 0 };
+    el.mem.textContent = '';
+
+    var W = cores();
+    var est = DB.estimate(N);
+    el.status.textContent = 'Выделяю память: записи ' + memText(cap * DB.REC) + ' + фильтр ' + memText(est.filter) + ' …';
+
+    setTimeout(function () {
+      var recs = null, u32 = null, filter = null, p;
+      var useW = W > 1 && typeof Worker !== 'undefined';
+      try {
+        if (useW) {
+          recs = new Uint8Array(cap * DB.REC);
+          u32 = new Uint32Array(recs.buffer);
+          filter = DB.makeBloom(cap);
+        }
+      } catch (e) {
+        buildFail('✕ Не хватило памяти на базу ' + memText(est.mem) + '. Выберите размер меньше или закройте лишние вкладки.');
+        console.error(e);
+        return;
+      }
+      el.status.textContent = 'Строим базу: 0 / ' + fmt(cap) + ' записей …';
+      var t0p = performance.now();
+      var single = function () {
+        return DB.buildDatabase(N, {
+          from: fromNum,
+          onProgress: function (done, total) { onProgress(done, total, t0p); },
+          shouldStop: function () { return state.stopFlag; }
+        });
+      };
+      if (useW) {
+        try {
+          // если потоки не запустятся (например, file:// без blob-воркеров) — тихо падаем в 1 поток
+          p = buildParallel(N, W, t0p, recs, u32, filter, fromNum).catch(function (e) {
+            console.warn('Потоки недоступны, считаю в 1 поток:', e);
+            useW = false;
+            el.status.textContent = 'Потоки недоступны — считаю базу в 1 поток…';
+            return single();
+          });
+        } catch (e) {
+          useW = false;
+          p = single();
+        }
+      } else {
+        p = single();
+      }
+      p.then(function (res) {
+        if (!res.n) {
+          state.building = false;
+          el.build.disabled = false; el.stop.disabled = true; el.size.disabled = false;
+          el.status.textContent = 'Остановлено до начала постройки — база не создана.';
+          return;
+        }
+        var sortMs = 0;
+        var doSort = function () {
+          if (!res.ordered) {
+            el.status.textContent = 'Сортирую ' + fmt(res.n) + ' записей по префиксу 1/4 x (4 прохода по 16 бит)…';
+            return new Promise(function (r) { setTimeout(r, 40); }).then(function () {
+              var ts = performance.now();
+              var bytes = new Uint8Array(res.recs.buffer, res.recs.byteOffset, res.n * DB.REC);
+              res.recs = DB.sortRecords(bytes, res.n);
+              res.u32 = new Uint32Array(res.recs.buffer, res.recs.byteOffset, res.n * 3);
+              res.ordered = true;
+              sortMs = performance.now() - ts;
+            });
+          }
+          return Promise.resolve();
+        };
+        return doSort().then(function () {
+          res.built = res.n;
+          res.from = (fromNum % 2 === 0) ? fromNum : fromNum + 1;
+          res.to = res.from + 2 * (res.n - 1);
+          state.building = false;
+          el.build.disabled = false;
+          el.stop.disabled = true;
+          el.size.disabled = false;
+          state.db = res;
+          state.N = res.n;
+          el.bar.style.width = (res.stopped ? (res.n / cap * 100) : 100) + '%';
+          var totalMs = performance.now() - t0;
+          el.status.textContent = (res.stopped ? 'Остановлено: ' : '✓ База построена (каждый 2-й ключ, префикс 1/4 x): ') +
+            'k = ' + fmt(res.from) + ' … ' + fmt(res.to) + ' · записей ' + fmt(res.n) +
+            ' (покрытие ' + fmt(2 * res.n + 1) + ' ключей с соседями ±G)' +
+            ' · записи ' + memText(res.n * DB.REC) + ' + фильтр Блума ' + memText(res.filter.words * 4) +
+            ' · счёт ' + fmtTime((performance.now() - t0p) / 1000) + ' · сортировка ' + fmtTime(sortMs / 1000) +
+            ' · всего ' + fmtTime(totalMs / 1000) +
+            (useW ? ' · ' + W + ' потоков' : ' · 1 поток');
+          showMem();
+          saveEnabled(true);
+          fileMsg('');
+          updateScanStep();
+          checkResult();
+          checkBatch();
+        });
+      }).catch(function (e) {
+        buildFail('✕ Ошибка сборки: ' + esc(e && e.message ? e.message : e));
+        console.error(e);
+      });
+    }, 40);
+  }
+
+  el.build.addEventListener('click', build);
+  el.stop.addEventListener('click', function () { state.stopFlag = true; el.stop.disabled = true; });
+
+  /* ---------- сканирование: шаг = покрытие − 2 = 2·записей − 1 ---------- */
+  function scanStepSize() {
+    var n = state.db && state.db.built ? state.db.built : 0;
+    return n >= 2 ? 2 * n - 1 : 0;
+  }
+
+  function updateScanStep() {
+    if (!el.scanStep) return;
+    var st = scanStepSize();
+    el.scanStep.value = st ? String(st) : '—';
+  }
+
+  function scanAutoOn() { return !!(el.scanAuto && el.scanAuto.checked); }
+
+  function lookupDb(key) {
+    if (!state.db) return Promise.resolve({ found: false, offset: 0n, probes: 0, tried: 0 });
+    try {
+      if (state.db.file) return DB.fileLookupEx(state.db, key);
+      return Promise.resolve(DB.lookupKeyEx(state.db, key));
+    } catch (e) {
+      return Promise.resolve({ found: false, offset: 0n, probes: 0, tried: 0, error: e.message });
+    }
+  }
+
+  /* пакетная инверсия: только X-координаты (Y считается при совпадении хеша префикса) */
+  function batchXAndZi(list) {
+    var n = list.length, prefix = new Array(n), acc = 1n, PP = S.P;
+    var xs = new Array(n), zis = new Array(n);
+    for (var i = 0; i < n; i++) { prefix[i] = acc; acc = (acc * list[i].Z) % PP; }
+    var inv = S.invP(acc);
+    for (var j = n - 1; j >= 0; j--) {
+      var zi = (inv * prefix[j]) % PP;
+      inv = (inv * list[j].Z) % PP;
+      zis[j] = zi;
+      xs[j] = (list[j].X * ((zi * zi) % PP)) % PP;
+    }
+    return { xs: xs, zis: zis };
+  }
+
+  var scanSeq = 0;
+  async function runScan() {
+    var seq = ++scanSeq;
+    if (!el.scanResult) return;
+    el.scanResult.hidden = true;
+    var r = readResult();
+    if (r.kind !== 'key' || r.k === null) {
+      if (el.scanMsg) el.scanMsg.textContent = 'Сканирование: нужно готовое «Вычесть k·G» (результат 02/03… из раздела 01).';
+      return;
+    }
+    if (!state.db || !state.db.built) {
+      if (el.scanMsg) el.scanMsg.textContent = 'Сканирование: база не построена.';
+      return;
+    }
+    var step = scanStepSize();
+    if (!step) {
+      if (el.scanMsg) el.scanMsg.textContent = 'Сканирование недоступно: в базе меньше 2 записей.';
+      return;
+    }
+    var count = parseInt(el.scanCount && el.scanCount.value, 10);
+    if (!(count >= 1)) count = 1500;
+
+    var t0 = performance.now(), lastYield = t0;
+    var baseK = r.k;
+    var pt0 = S.uncompressPoint(r.key);
+    var DG = S.scalarMulG(BigInt(step));
+    var negY = (S.P - DG.y) % S.P;
+    var stepBig = BigInt(step);
+    var jp = { X: pt0.x, Y: pt0.y, Z: 1n, inf: false };
+    var jm = { X: pt0.x, Y: pt0.y, Z: 1n, inf: false };
+    var db = state.db, isFile = !!db.file, PP = S.P;
+    var CH = 2048, i = 0, hit = null, checked = 0;
+    var negGY = (S.P - S.GY) % S.P;
+
+    while (i < count && !hit) {
+      var jacs = [], slots = [], meta = [];
+      for (var c = 0; c < CH && i < count; c++) {
+        i++;
+        var jj, candK, pj;
+        if (i & 1) {
+          jj = (i + 1) >> 1;
+          jp = S.jacAddAffine(jp, DG.x, negY);
+          candK = (baseK + BigInt(jj) * stepBig) % S.N;
+          pj = jp;
+        } else {
+          jj = i >> 1;
+          jm = S.jacAddAffine(jm, DG.x, DG.y);
+          candK = (baseK - BigInt(jj) * stepBig) % S.N;
+          if (candK < 0n) candK += S.N;
+          pj = jm;
+        }
+        if (pj.inf || pj.Z === 0n) {
+          hit = { candK: candK, j: jj, i: i, m: 0, shift: 0, mirror: false, infinity: true, offset: 0n, total: candK };
+          break;
+        }
+        meta.push({ i: i, j: jj, candK: candK, base: jacs.length });
+        // три узла одного кандидата: Q, Q+G, Q-G (якобиан, без инверсий)
+        var node = [pj, S.jacAddAffine(pj, S.GX, S.GY), S.jacAddAffine(pj, S.GX, negGY)];
+        for (var q = 0; q < 3; q++) {
+          if (node[q] && !node[q].inf) { jacs.push(node[q]); slots.push(q); }
+        }
+      }
+      if (hit) break;
+
+      // одна пакетная инверсия на весь блок: сразу все x для всех трёх узлов
+      var aff = batchXAndZi(jacs);
+      var xsN = aff.xs, zisN = aff.zis;
+      var filter = db.filter;
+
+      for (var mi = 0; mi < meta.length && !hit; mi++) {
+        var m0 = meta[mi];
+        var endPos = (mi + 1 < meta.length) ? meta[mi + 1].base : jacs.length;
+        checked++;
+        var any = !filter;
+        if (filter) {
+          for (var k = m0.base; k < endPos; k++) {
+            if (DB.bloomHas(filter, DB.hashX(xsN[k]))) { any = true; break; }
+          }
+        }
+        if (!any) continue;
+        // редкий случай (≈1% и меньше): полный поиск по точке Q — три узла и зеркала
+        var kq = m0.base;
+        if (slots[kq] !== 0) continue;
+        var zi = zisN[kq];
+        var zi2 = (zi * zi) % PP;
+        var y = ((jacs[kq].Y * zi2) % PP * zi) % PP;
+        var pt = { x: xsN[kq], y: y };
+        var rr = isFile ? await DB.fileLookupPointEx(db, pt) : DB.lookupPointEx(db, pt);
+        if (seq !== scanSeq) return;
+        if (rr.found) {
+          hit = {
+            candK: m0.candK, j: m0.j, i: m0.i, m: rr.m, shift: rr.shift, mirror: rr.mirror,
+            infinity: !!rr.infinity, offset: rr.offset, total: modN(m0.candK + rr.offset)
+          };
+          break;
+        }
+      }
+
+      var now = performance.now();
+      if (now - lastYield > 40) {
+        if (el.scanMsg) el.scanMsg.textContent = 'Сканирую: ' + fmt(i) + ' / ' + fmt(count) + ' (шаг ' + fmt(step) + ') …';
+        await new Promise(function (res) { setTimeout(res, 0); });
+        if (seq !== scanSeq) return;
+        lastYield = performance.now();
+      }
+    }
+
+    var msScan = performance.now() - t0;
+    var half = Math.ceil(count / 2);
+    var loK = baseK - BigInt(half) * stepBig;
+    var hiK = baseK + BigInt(half) * stepBig + BigInt(2 * db.built);
+    function signed(b) { return (b < 0n ? '−' : '') + fmtBig(b < 0n ? -b : b); }
+
+    function nodeText(s) { return s === 0 ? 'Q' : (s > 0 ? 'Q+G' : 'Q−G'); }
+
+    if (hit) {
+      var total = hit.total;
+      var totTxt = fmtBig(total) + ' (0x' + total.toString(16).toUpperCase() + ')';
+      var html = '<div class="lbl">Сканирование · шаг ' + fmt(step) + ' · проверка №' + fmt(hit.i) + ' из ' + fmt(count) + '</div>' +
+        '<div class="big ok">✓ Найдено: P = ' + fmtBig(total) + '·G</div>';
+      if (hit.infinity) {
+        html += '<div class="sm">P − ' + fmtBig(hit.candK) + '·G = ∞ — точка на бесконечности, значит ключ P равен k = ' + totTxt + '</div>';
+      } else {
+        var offAbs = hit.offset < 0n ? -hit.offset : hit.offset;
+        html += '<div class="sm">сдвиг: k = ' + fmtBig(hit.candK) + ' = ' + fmtBig(baseK) + ' ' + ((hit.i & 1) ? '+' : '−') + ' ' + fmt(hit.j) + '·' + fmt(step) + '</div>' +
+          '<div class="sm">узел ' + nodeText(hit.shift) + (hit.mirror ? ' (зеркало)' : '') + ': искомая точка = ' + (hit.mirror ? '−' : '') + fmt(hit.m) + '·G, сдвиг узла s = ' + hit.shift + ' ⇒ зазор = ' + (hit.offset < 0n ? '−' : '+') + fmtBig(offAbs) + '</div>' +
+          '<div class="sm">⇒ P = (' + fmtBig(hit.candK) + (hit.offset < 0n ? ' − ' : ' + ') + fmtBig(offAbs) + ')·G — полный ключ: k = ' + totTxt + '</div>';
+      }
+      html += '<div class="sm">сканирование ' + msScan.toFixed(0) + ' мс · проверено сдвинутых точек: ' + fmt(checked) + '</div>' +
+        '<div class="row" style="margin-top:10px"><button class="sm" type="button" data-dbapply="' + total.toString() + '">Подставить полный ключ k = ' + fmtBig(total) + ' → P − k·G = ∞</button></div>';
+      el.scanResult.className = 'dbresult ok';
+      el.scanResult.innerHTML = html;
+      el.scanResult.hidden = false;
+      if (el.scanMsg) el.scanMsg.textContent = '✓ Сканирование: попадание — полный ключ k = ' + fmtBig(total);
+      return;
+    }
+
+    if (el.scanMsg) el.scanMsg.textContent = '✗ Сканирование: попаданий нет.';
+    el.scanResult.className = 'dbresult no';
+    el.scanResult.innerHTML = '<div class="lbl">Сканирование · шаг ' + fmt(step) + '</div>' +
+      '<div class="big warn">✗ Сдвинутых точек в базе нет</div>' +
+      '<div class="sm">Проверено ' + fmt(checked) + ' сдвинутых точек: k ± i·' + fmt(step) + ' (mod n); у каждой — три узла (Q, Q+G, Q−G) и зеркало каждого</div>' +
+      '<div class="sm">от k = ' + fmtBig(baseK) + ' · охват: k = ' + signed(loK) + ' … ' + signed(hiK) + ' (mod n)</div>' +
+      '<div class="sm">сканирование ' + msScan.toFixed(0) + ' мс</div>';
+    el.scanResult.hidden = false;
+  }
+
+  /* ---------- показ результата проверки ---------- */
+  function showResult(cls, html) {
+    el.result.className = 'dbresult ' + cls;
+    el.result.innerHTML = html;
+    el.result.hidden = false;
+  }
+  function badge(html, cls) {
+    el.resDb.className = 'msg ' + (cls || '');
+    el.resDb.innerHTML = html || '';
+  }
+  function mirrorKey(key) {
+    return (key.slice(0, 2) === '02' ? '03' : '02') + key.slice(2);
+  }
+
+  /* ---------- файл базы: SKDB v5 ---------- */
+  var MAGIC = 0x42444B53;   // 'SKDB'
+  var HDR4 = 96;
+
+  function makeHeader4(n, from, to, bloomBits, bloomK, filterBytes) {
+    var buf = new ArrayBuffer(HDR4), dv = new DataView(buf);
+    dv.setUint32(0, MAGIC, true);
+    dv.setUint32(4, 5, true);            // версия 5
+    dv.setUint32(8, 2, true);            // kind 2 = отсортированные записи
+    dv.setUint32(12, bloomK, true);
+    dv.setFloat64(16, n, true);          // число записей
+    dv.setFloat64(24, bloomBits, true);
+    dv.setFloat64(32, from, true);
+    dv.setFloat64(40, to, true);
+    dv.setFloat64(48, HDR4 + n * DB.REC, true);   // смещение битов фильтра
+    dv.setFloat64(56, filterBytes, true);
+    dv.setUint32(64, DB.REC, true);      // 12 байт на запись
+    dv.setUint32(68, DB.PFX_BITS, true); // 64 бита префикса
+    dv.setUint32(72, DB.STEP, true);     // каждый 2-й ключ
+    dv.setUint32(76, 0, true);
+    dv.setFloat64(80, 2 * n + 1, true);  // покрытие ключей с соседями
+    dv.setFloat64(88, 0, true);
+    return buf;
+  }
+
+  function fileMsg(html, cls) {
+    if (!el.fileMsg) return;
+    el.fileMsg.className = 'msg ' + (cls || '');
+    el.fileMsg.innerHTML = html || '';
+  }
+  function saveEnabled(on) { if (el.save) el.save.disabled = !on; }
+
+  function saveDbFile() {
+    var t = state.db;
+    if (!t || !t.built) { fileMsg('Сначала постройте базу.', 'err'); return; }
+    if (t.file) { fileMsg('Эта база уже загружена из файла.', ''); return; }
+    try {
+      var fbytes = t.filter.words * 4;
+      var parts = [
+        makeHeader4(t.n, t.from, t.to, t.filter.bits, t.filter.k, fbytes),
+        t.recs,
+        t.filter.arr
+      ];
+      var blob = new Blob(parts, { type: 'application/octet-stream' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'secp256k1-db-step2-' + t.from + '-' + t.to + '.skdb';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+      fileMsg('✓ Файл базы отдан браузеру: ' + memText(HDR4 + t.n * DB.REC + fbytes) + ' · записей ' + fmt(t.n) +
+        ' (по 12 Б, каждый 2-й ключ, префикс 1/4 x) + фильтр Блума (' + memText(fbytes) + '). Заголовок v5.');
+    } catch (e) {
+      fileMsg('✕ Не удалось сохранить файл: ' + esc(e.message), 'err');
+    }
+  }
+
+  async function loadDbFile(file) {
+    fileMsg('Читаю файл базы: ' + memText(file.size) + ' …', '');
+    saveEnabled(false);
+    var head = await file.slice(0, Math.min(file.size, HDR4)).arrayBuffer();
+    if (head.byteLength < 16) throw new Error('Файл слишком маленький — это не файл базы.');
+    var dv = new DataView(head);
+    if (dv.getUint32(0, true) !== MAGIC) throw new Error('Это не файл базы (нет сигнатуры SKDB).');
+    var ver = dv.getUint32(4, true), kind = dv.getUint32(8, true);
+    if (ver !== 5) {
+      throw new Error('Файл версии ' + ver + ' (старые базы: «8 байт на ключ» или «16 байт, префикс 88 бит») эта версия не читает: пересоберите базу здесь.');
+    }
+    if (kind !== 2) throw new Error('Поддерживаются только отсортированные базы (kind 2).');
+    if (head.byteLength < HDR4) throw new Error('Файл обрезан: заголовок v5 (96 байт) не помещается.');
+    var recSize = dv.getUint32(64, true), pfxBits = dv.getUint32(68, true), step = dv.getUint32(72, true);
+    if (recSize !== DB.REC || pfxBits !== DB.PFX_BITS || step !== DB.STEP) {
+      throw new Error('Файл не по этой схеме: recSize=' + recSize + ', prefixBits=' + pfxBits + ', step=' + step +
+        ' (нужно 12 / 64 / 2).');
+    }
+    var n = dv.getFloat64(16, true), fromK = dv.getFloat64(32, true), toK = dv.getFloat64(40, true);
+    if (!(n >= 1)) throw new Error('Файл пуст: 0 записей.');
+    if (file.size < HDR4 + n * DB.REC) throw new Error('Файл обрезан: ожидалось ' + memText(HDR4 + n * DB.REC) + '.');
+
+    var db = { sorted: true, mem: false, file: file, n: n, built: n, fromFile: true, from: fromK, to: toK, hdr: HDR4, filter: null };
+    var bloomK = dv.getUint32(12, true);
+    var bloomBits = dv.getFloat64(24, true);
+    var foff = dv.getFloat64(48, true);
+    var fbytes = dv.getFloat64(56, true);
+    if (fbytes > 0 && foff + fbytes <= file.size) {
+      var fb = await file.slice(foff, foff + fbytes).arrayBuffer();
+      db.filter = { bits: bloomBits, words: fb.byteLength >> 2, k: bloomK, arr: new Uint32Array(fb), scale: bloomBits / 4294967296 };
+    }
+    if (!db.filter) {
+      el.status.textContent = 'Строю фильтр Блума по файлу (' + fmt(n) + ' записей)…';
+      db.filter = await DB.buildFilterFromFile(db, function (done, total) {
+        el.status.textContent = 'Строю фильтр Блума по файлу: ' + fmt(done) + ' / ' + fmt(total) + ' (' + (done / total * 100).toFixed(0) + '%)';
+      });
+    }
+
+    state.db = db;
+    state.building = false;
+    state.N = n;
+    el.bar.style.width = '100%';
+    el.build.disabled = false;
+    el.stop.disabled = true;
+    el.size.disabled = false;
+    saveEnabled(false);
+    el.status.textContent = '✓ База загружена из файла (SKDB v5: каждый 2-й ключ, префикс 1/4 x = 64 бита): k = ' + rangeText(db) +
+      ' · записей ' + fmt(n) + ' · файл ' + memText(file.size) + ' · фильтр ' + memText(db.filter.words * 4) +
+      ' в ОЗУ · поиск: фильтр → блочный двоичный поиск (блоки по 6 КБ) → проверка m·G';
+    fileMsg('✓ База из файла готова: ' + fmt(n) + ' записей.', 'ok');
+    showMem();
+    updateScanStep();
+    checkResult();
+    checkBatch();
+  }
+
+  function readK() {
+    var t = el.dK ? el.dK.textContent : '';
+    var m = t.match(/^\s*(\d+)/);
+    if (m) { try { return BigInt(m[1]); } catch (e) {} }
+    try { return S.parseScalar((el.kField.value || '').trim()).reduced; } catch (e) { return null; }
+  }
+
+  function readResult() {
+    var txt = el.resHex ? el.resHex.textContent.trim() : '';
+    if (!txt) return { kind: 'none' };
+    var c = txt.charAt(0);
+    if (c === '∞') return { kind: 'inf', k: readK() };
+    if (c === '✕') return { kind: 'err', msg: txt.replace(/^✕\s*/, '') };
+    var m = txt.match(/(02|03)[0-9A-Fa-f]{64}/);
+    if (m) return { kind: 'key', key: m[0].toUpperCase(), k: readK() };
+    return { kind: 'none' };
+  }
+
+  function nodeName(s) { return s === 0 ? 'Q' : (s > 0 ? 'Q+G' : 'Q−G'); }
+
+  var checkSeq = 0;
+  async function checkResult() {
+    var seq = ++checkSeq;
+    var r = readResult();
+    if (el.scanResult) el.scanResult.hidden = true;
+    if (el.scanMsg) el.scanMsg.textContent = '';
+
+    if (r.kind === 'none') {
+      badge('', '');
+      showResult('no', '<div class="lbl">Проверка результата</div>' +
+        '<div class="big warn">Пока нечего проверять</div>' +
+        '<div class="sm">Введите публичный ключ и k в разделе 01 и нажмите «Вычесть k·G» — результат P − k·G сверяется с базой автоматически.</div>');
+      return;
+    }
+    if (r.kind === 'err') {
+      badge('Результат: ошибка вычисления — ' + esc(r.msg), 'err');
+      showResult('no', '<div class="lbl">Проверка результата</div>' +
+        '<div class="big err">✕ Ошибка вычисления</div><div class="sm">' + esc(r.msg) + '</div>');
+      return;
+    }
+    if (!state.db || !state.db.built) {
+      badge('База не построена — результат не с чем сверить.', '');
+      showResult('no', '<div class="lbl">Проверка результата</div>' +
+        '<div class="big warn">База ещё не построена</div>' +
+        '<div class="sm">Нажмите «Построить базу» — результат проверится сразу.</div>');
+      return;
+    }
+
+    var range = 'm = ' + rangeText(state.db) + ' (каждый 2-й, префикс 1/4 x)';
+
+    if (r.kind === 'inf') {
+      var kt = r.k !== null ? fmtBig(r.k) + ' (0x' + r.k.toString(16).toUpperCase() + ')' : '—';
+      badge('✓ Результат — ∞: P = k·G. Ключ равен введённому k = ' + kt, 'ok');
+      showResult('ok', '<div class="lbl">Проверка результата · база ' + range + '</div>' +
+        '<div class="big ok">∞ — P = k·G</div>' +
+        '<div class="sm">Результат P − k·G — точка на бесконечности, значит введённое k и есть ключ P.</div>' +
+        '<div class="sm">k = ' + kt + '</div>');
+      return;
+    }
+
+    var t0 = performance.now();
+    var res = await lookupDb(r.key);
+    if (seq !== checkSeq) return;
+    var ms = performance.now() - t0;
+    var resM = null;
+
+    if (!res.found) {
+      // зеркало результата: тот же x, противоположный y (префикс 02 ↔ 03)
+      var mk = mirrorKey(r.key);
+      resM = await lookupDb(mk);
+      if (seq !== checkSeq) return;
+      res = resM;
+      res.__mirrorKeyUsed = mk;
+    }
+
+    if (res.found) {
+      var total = r.k !== null ? modN(r.k + res.offset) : null;
+      var totTxt = total !== null ? fmtBig(total) + ' (0x' + total.toString(16).toUpperCase() + ')' : '—';
+      var offAbs = res.offset < 0n ? -res.offset : res.offset;
+      var wasMirrorKey = !!res.__mirrorKeyUsed;
+      var m = res.m;
+      var html = '<div class="lbl">Результат P − k·G · база ' + range + '</div>' +
+        '<div class="big ok">✓ Результат найден в базе</div>' +
+        '<div class="sm">узел: ' + nodeName(res.shift) + (wasMirrorKey ? ' (зеркало результата)' : '') + (res.mirror ? ' · зеркало записи' : '') +
+          ' → ' + (res.mirror ? '−(m·G)' : 'm·G') + ', m = ' + fmt(m) + ' (0x' + m.toString(16).toUpperCase() + ')' +
+          ', сдвиг узла s = ' + res.shift + '</div>' +
+        '<div class="sm">введено k = ' + (r.k !== null ? fmtBig(r.k) : '—') + '</div>' +
+        '<div class="sm">⇒ P = (k ' + (res.offset < 0n ? '− ' : '+ ') + fmtBig(offAbs) + ')·G — полный ключ: k = ' + totTxt + '</div>' +
+        '<div class="sm">результат: ' + r.key + '</div>' +
+        '<div class="sm">сверено: ' + fmt(m) + '·G = ' + (res.mirror ? '−(узел)' : 'узел') + ' ✓ · поиск ' + ms.toFixed(1) + ' мс · проб ' + res.probes +
+          ' · узлов проверено ' + res.tried + '</div>' +
+        (total !== null ? '<div class="row" style="margin-top:10px"><button class="sm" type="button" data-dbapply="' + total.toString() + '">Подставить полный ключ k = ' + fmtBig(total) + ' → P − k·G = ∞</button></div>' : '');
+      badge('✓ Результат в базе: узел ' + nodeName(res.shift) + ', m = ' + fmt(m) +
+        (total !== null ? ' ⇒ полный ключ k = ' + fmtBig(total) : ''), 'ok');
+      showResult('ok', html);
+      return;
+    }
+
+    badge('✗ Результата P − k·G нет в базе (' + range + ').', '');
+    showResult('no', '<div class="lbl">Результат P − k·G · база ' + range + '</div>' +
+      '<div class="big warn">✗ Результата нет в базе</div>' +
+      '<div class="sm">Проверено: ' + range + ' (' + fmt(state.db.built) + ' записей) — у результата и у его зеркала проверены узлы Q, Q+G, Q−G</div>' +
+      '<div class="sm">результат: ' + r.key + '</div>' +
+      '<div class="sm">зеркало: ' + mirrorKey(r.key) + '</div>' +
+      '<div class="sm">поиск ' + ms.toFixed(1) + ' мс</div>');
+  }
+
+  /* ---------- пакетный режим раздела 01 ---------- */
+  async function checkBatch() {
+    if (!el.batchOut || el.batchOut.hidden) return;
+    var rows = el.batchOut.querySelectorAll('.brow');
+    if (!rows.length) return;
+    if (!state.db || !state.db.built) return;
+
+    var old = el.batchOut.querySelectorAll('.bdb');
+    for (var o = 0; o < old.length; o++) old[o].parentNode.removeChild(old[o]);
+    var hit = el.batchOut.querySelectorAll('.brow.hit');
+    for (var h = 0; h < hit.length; h++) hit[h].classList.remove('hit');
+
+    var found = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var br = row.querySelector('.br');
+      if (!br) continue;
+      var mm = br.textContent.match(/(02|03)[0-9A-Fa-f]{64}/);
+      if (!mm) continue;
+      var key = mm[0].toUpperCase();
+      var bk = row.querySelector('.bk') ? row.querySelector('.bk').textContent.trim() : '';
+      var kMod = null;
+      try { kMod = S.parseScalar(bk).reduced; } catch (e) { kMod = null; }
+      var rr = await lookupDb(key);
+      var usedMirrorKey = false;
+      if (!rr.found) {
+        var rrM = await lookupDb(mirrorKey(key));
+        if (rrM.found) { rr = rrM; usedMirrorKey = true; }
+      }
+      if (!rr.found) continue;
+      var total = kMod !== null ? modN(kMod + rr.offset) : null;
+      var mark = document.createElement('span');
+      mark.className = 'bdb';
+      mark.textContent = (usedMirrorKey ? '✓ зеркало в базе: узел ' : '✓ в базе: узел ') + nodeName(rr.shift) + ', m = ' + fmt(rr.m) +
+        (total !== null ? ' ⇒ полный ключ k = ' + fmtBig(total) : '');
+      row.appendChild(mark);
+      row.classList.add('hit');
+      found.push({ kIn: bk, m: rr.m, shift: rr.shift, mirror: rr.mirror, mirrorKey: usedMirrorKey, total: total });
+    }
+
+    if (!found.length) return;
+    var html = '<div class="lbl">Пакетный режим · результаты в базе: ' + found.length + '</div>';
+    for (var j = 0; j < found.length; j++) {
+      var f = found[j];
+      html += '<div class="sm">k = ' + esc(f.kIn) + ' → узел ' + nodeName(f.shift) + (f.mirrorKey ? ' (зеркало результата)' : '') + (f.mirror ? ' · зеркало записи' : '') +
+        ', m = ' + fmt(f.m) + (f.total !== null ? ' ⇒ полный ключ k = ' + fmtBig(f.total) : '') + '</div>';
+      if (f.total !== null) {
+        html += '<div class="row" style="margin:4px 0 8px"><button class="sm" type="button" data-dbapply="' + f.total.toString() + '">Подставить k = ' + fmtBig(f.total) + ' → ∞</button></div>';
+      }
+    }
+    showResult('ok', html);
+  }
+
+  /* кнопка «Подставить полный ключ» */
+  function onApplyClick(ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-dbapply]') : null;
+    if (!btn) return;
+    var k = btn.getAttribute('data-dbapply');
+    if (!k) return;
+    el.kField.value = k;
+    if (el.calcBtn) el.calcBtn.click();
+    el.kField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  el.result.addEventListener('click', onApplyClick);
+  if (el.scanResult) el.scanResult.addEventListener('click', onApplyClick);
+
+  el.check.addEventListener('click', function () { checkResult(); checkBatch(); });
+  if (el.scanBtn) el.scanBtn.addEventListener('click', function () { runScan(); });
+
+  if (el.save) el.save.addEventListener('click', saveDbFile);
+  if (el.loadBtn && el.file) {
+    el.loadBtn.addEventListener('click', function () { el.file.value = ''; el.file.click(); });
+    el.file.addEventListener('change', function () {
+      var f = el.file.files && el.file.files[0];
+      if (!f) return;
+      loadDbFile(f).catch(function (e) {
+        saveEnabled(!!(state.db && state.db.built && !state.db.file));
+        fileMsg('✕ Не удалось открыть файл: ' + esc(e && e.message ? e.message : e), 'err');
+        console.error(e);
+      });
+    });
+  }
+
+  var tmr = null;
+  if (el.resHex) {
+    var rObs = new MutationObserver(function () {
+      clearTimeout(tmr);
+      tmr = setTimeout(function () { checkResult(); }, 60);
+    });
+    rObs.observe(el.resHex, { childList: true, characterData: true, subtree: true });
+  }
+
+  if (el.batchOut) {
+    var bObs = new MutationObserver(function () {
+      bObs.disconnect();
+      setTimeout(function () {
+        checkBatch();
+        bObs.observe(el.batchOut, { childList: true });
+      }, 0);
+    });
+    bObs.observe(el.batchOut, { childList: true });
+  }
+
+  fillRangeFromSize();
+  updateEst();
+  updateScanStep();
+  checkResult();
+  window.Secp256k1DBUi = { state: state, lookupDb: lookupDb, checkResult: checkResult, build: build, runScan: runScan, scanStepSize: scanStepSize, loadDbFile: loadDbFile, saveDbFile: saveDbFile };
+})();
+
+</script>
+</body>
+</html>
